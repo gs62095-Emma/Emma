@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Action Book 4 Flip Book</title>
+<style>
+:root{--p:#5b2a9a;--p2:#7a43c4;--y:#ffc928;--ink:#2a1650}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;color:#fff;background:radial-gradient(1200px 700px at 50% 40%,#7a43c4 0,#4b2182 55%,#2b0f55 100%)}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#bar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:rgba(20,6,45,.55);backdrop-filter:blur(6px);flex-wrap:wrap}
+#bar h1{font-size:18px;margin:0 6px 0 0;white-space:nowrap}
+select,button{font:inherit}
+#sel{font-size:16px;padding:7px 10px;border-radius:10px;border:2px solid var(--y);background:#fff;color:var(--ink);max-width:min(430px,60vw)}
+.btn{background:var(--y);color:#3a2a00;border:0;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;box-shadow:0 3px 0 #d9a500}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #d9a500}
+.btn:disabled{opacity:.35;cursor:default}
+.btn.ghost{background:rgba(255,255,255,.14);color:#fff;box-shadow:none}
+.btn.ghost.on{background:#fff;color:var(--ink)}
+.grow{flex:1}
+#stage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;min-height:0;overflow:hidden}
+#book{position:relative;transition:transform .6s cubic-bezier(.5,0,.3,1);perspective:2600px;transform-style:preserve-3d}
+.leaf{position:absolute;top:0;left:50%;transform-origin:left center;transform-style:preserve-3d;transition:transform .75s cubic-bezier(.45,.05,.25,1)}
+.leaf.f{transform:rotateY(-180deg)}
+.leaf.nt{transition:none}
+.face{position:absolute;inset:0;background:#fff;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;cursor:zoom-in}
+.leaf.sh .face{box-shadow:0 6px 22px rgba(0,0,0,.4)}
+.face.back{transform:rotateY(180deg)}
+.face img{width:100%;height:100%;object-fit:contain;display:block;background:#fff}
+.face::after{content:"";position:absolute;top:0;bottom:0;width:7%;pointer-events:none}
+.face.front::after{left:0;background:linear-gradient(90deg,rgba(0,0,0,.22),transparent)}
+.face.back::after{right:0;background:linear-gradient(270deg,rgba(0,0,0,.22),transparent)}
+.blank{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:7% 8%;background:repeating-linear-gradient(#fff 0 38px,#dfe6f5 38px 40px);color:#9aa6c8;font-weight:700;letter-spacing:.2em}
+.blank span{margin-top:2px;font-size:clamp(12px,1.6vw,20px)}
+.nav{position:absolute;top:50%;transform:translateY(-50%);width:54px;height:96px;border:0;border-radius:14px;background:rgba(255,255,255,.18);color:#fff;font-size:34px;cursor:pointer;z-index:50}
+.nav:hover{background:rgba(255,255,255,.34)}.nav:disabled{opacity:.15;cursor:default}
+#prev{left:6px}#next{right:6px}
+#foot{display:flex;align-items:center;gap:10px;padding:7px 14px 10px;background:rgba(20,6,45,.55);flex-wrap:wrap}
+#info{font-weight:700;white-space:nowrap}
+#info b{background:var(--y);color:#3a2a00;border-radius:8px;padding:2px 9px;margin-left:6px}
+#rng{flex:1;min-width:140px;accent-color:var(--y)}
+#lb{position:fixed;inset:0;background:rgba(10,3,25,.94);z-index:100;display:none;flex-direction:column}
+#lb.on{display:flex}
+#lbtop{display:flex;gap:8px;padding:8px 12px;align-items:center}
+#lbc{flex:1;overflow:auto;display:flex;touch-action:pan-x pan-y pinch-zoom}
+#lbc img{margin:auto;max-width:100%;max-height:100%;object-fit:contain;background:#fff;cursor:zoom-in}
+#lbc.z img{max-width:none;max-height:none;width:230%;cursor:zoom-out}
+#lbt{font-weight:700}
+.single #next,.single #prev{width:42px;height:80px}
+</style></head><body>
+<div id="app">
+ <div id="bar">
+  <h1>📘 Action Book 4 Flip Book</h1>
+  <select id="sel" aria-label="Choose lesson"></select>
+  <button class="btn ghost" id="jT">Textbook</button>
+  <button class="btn ghost" id="jV">Vocab &amp; Sentences</button>
+  <button class="btn ghost" id="jG">Grammar Practice</button>
+  <span class="grow"></span>
+  <button class="btn ghost" id="fs" title="Fullscreen">⛶ Fullscreen</button>
+ </div>
+ <div id="stage"><div id="book"></div>
+  <button class="nav" id="prev" aria-label="Previous page">‹</button>
+  <button class="nav" id="next" aria-label="Next page">›</button>
+ </div>
+ <div id="foot"><span id="info"></span><input type="range" id="rng" min="0" value="0"><span id="cnt"></span></div>
+</div>
+<div id="lb"><div id="lbtop"><button class="btn" id="lbp">◀ Prev</button><button class="btn" id="lbn">Next ▶</button><span id="lbt"></span><span class="grow" style="flex:1"></span><button class="btn ghost" id="lbz">🔍 Zoom in</button><button class="btn" id="lbx">✕ Close</button></div><div id="lbc"><img id="lbi" alt=""></div></div>
+<script>
+const D={"P":[{"t":"img","s":"pg/t00.webp","l":0,"k":"cover","b":"封面"},{"t":"img","s":"pg/t01.webp","l":0,"k":"toc","b":"目錄 1"},{"t":"img","s":"pg/t02.webp","l":0,"k":"toc","b":"目錄 2"},{"t":"img","s":"pg/t03a.webp","l":1,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t03b.webp","l":1,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t04a.webp","l":1,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t04b.webp","l":1,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/L1.webp","l":1,"k":"vocab","b":"單字例句"},{"t":"img","s":"h/g/g22.webp","l":1,"k":"gram","b":"文法練習 1/1"},{"t":"img","s":"pg/t05a.webp","l":2,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t05b.webp","l":2,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t06a.webp","l":2,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t06b.webp","l":2,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/L2.webp","l":2,"k":"vocab","b":"單字例句"},{"t":"img","s":"h/g/g01.webp","l":2,"k":"gram","b":"文法練習 1/4"},{"t":"img","s":"h/g/g13.webp","l":2,"k":"gram","b":"文法練習 2/4"},{"t":"img","s":"h/g/g14.webp","l":2,"k":"gram","b":"文法練習 3/4"},{"t":"img","s":"h/g/g15.webp","l":2,"k":"gram","b":"文法練習 4/4"},{"t":"blank","s":null,"l":2,"k":"blank","b":"筆記頁"},{"t":"img","s":"pg/t07a.webp","l":3,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t07b.webp","l":3,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t08a.webp","l":3,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t08b.webp","l":3,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/L3.webp","l":3,"k":"vocab","b":"單字例句"},{"t":"blank","s":null,"l":3,"k":"blank","b":"筆記頁"},{"t":"img","s":"pg/t09a.webp","l":4,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t09b.webp","l":4,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t10a.webp","l":4,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t10b.webp","l":4,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/L4.webp","l":4,"k":"vocab","b":"單字例句"},{"t":"blank","s":null,"l":4,"k":"blank","b":"筆記頁"},{"t":"img","s":"pg/t11a.webp","l":5,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t11b.webp","l":5,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t12a.webp","l":5,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t12b.webp","l":5,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/L5.webp","l":5,"k":"vocab","b":"單字例句"},{"t":"img","s":"h/g/g17.webp","l":5,"k":"gram","b":"文法練習 1/2"},{"t":"img","s":"h/g/g18.webp","l":5,"k":"gram","b":"文法練習 2/2"},{"t":"blank","s":null,"l":5,"k":"blank","b":"筆記頁"},{"t":"img","s":"pg/t13a.webp","l":6,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t13b.webp","l":6,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t14a.webp","l":6,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t14b.webp","l":6,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/L6.webp","l":6,"k":"vocab","b":"單字例句"},{"t":"blank","s":null,"l":6,"k":"blank","b":"筆記頁"},{"t":"img","s":"pg/t15a.webp","l":7,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t15b.webp","l":7,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t16a.webp","l":7,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t16b.webp","l":7,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/L7.webp","l":7,"k":"vocab","b":"單字例句"},{"t":"img","s":"h/g/g19.webp","l":7,"k":"gram","b":"文法練習 1/1"},{"t":"img","s":"pg/t17a.webp","l":8,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t17b.webp","l":8,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t18a.webp","l":8,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t18b.webp","l":8,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/L8.webp","l":8,"k":"vocab","b":"單字例句"},{"t":"img","s":"h/g/g20.webp","l":8,"k":"gram","b":"文法練習 1/1"},{"t":"img","s":"pg/t19.webp","l":9,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t20.webp","l":9,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t21.webp","l":9,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t22.webp","l":9,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/L9.webp","l":9,"k":"vocab","b":"單字例句"},{"t":"blank","s":null,"l":9,"k":"blank","b":"筆記頁"},{"t":"img","s":"pg/t23.webp","l":10,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t24.webp","l":10,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t25.webp","l":10,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t26.webp","l":10,"k":"text","b":"課本 4/4"},{"t":"img","s":"pg/t27.webp","l":11,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t28.webp","l":11,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t29.webp","l":11,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t30.webp","l":11,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/L11.webp","l":11,"k":"vocab","b":"單字例句"},{"t":"img","s":"h/g/g02.webp","l":11,"k":"gram","b":"文法練習 1/2"},{"t":"img","s":"h/g/g03.webp","l":11,"k":"gram","b":"文法練習 2/2"},{"t":"blank","s":null,"l":11,"k":"blank","b":"筆記頁"},{"t":"img","s":"pg/t31.webp","l":12,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t32.webp","l":12,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t33.webp","l":12,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t34.webp","l":12,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/L12.webp","l":12,"k":"vocab","b":"單字例句"},{"t":"img","s":"h/g/g04.webp","l":12,"k":"gram","b":"文法練習 1/4"},{"t":"img","s":"h/g/g05.webp","l":12,"k":"gram","b":"文法練習 2/4"},{"t":"img","s":"h/g/g06.webp","l":12,"k":"gram","b":"文法練習 3/4"},{"t":"img","s":"h/g/g07.webp","l":12,"k":"gram","b":"文法練習 4/4"},{"t":"blank","s":null,"l":12,"k":"blank","b":"筆記頁"},{"t":"img","s":"pg/t35.webp","l":13,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t36.webp","l":13,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t37.webp","l":13,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t38.webp","l":13,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/L13.webp","l":13,"k":"vocab","b":"單字例句"},{"t":"blank","s":null,"l":13,"k":"blank","b":"筆記頁"},{"t":"img","s":"pg/t39.webp","l":14,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t40.webp","l":14,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t41.webp","l":14,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t42.webp","l":14,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/L14.webp","l":14,"k":"vocab","b":"單字例句"},{"t":"img","s":"h/g/g08.webp","l":14,"k":"gram","b":"文法練習 1/3"},{"t":"img","s":"h/g/g09.webp","l":14,"k":"gram","b":"文法練習 2/3"},{"t":"img","s":"h/g/g10.webp","l":14,"k":"gram","b":"文法練習 3/3"},{"t":"img","s":"pg/t43.webp","l":15,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t44.webp","l":15,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t45.webp","l":15,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t46.webp","l":15,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/L15.webp","l":15,"k":"vocab","b":"單字例句"},{"t":"blank","s":null,"l":15,"k":"blank","b":"筆記頁"},{"t":"img","s":"pg/t47.webp","l":16,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t48.webp","l":16,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t49.webp","l":16,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t50.webp","l":16,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/L16.webp","l":16,"k":"vocab","b":"單字例句"},{"t":"img","s":"h/g/g11.webp","l":16,"k":"gram","b":"文法練習 1/2"},{"t":"img","s":"h/g/g21.webp","l":16,"k":"gram","b":"文法練習 2/2"},{"t":"blank","s":null,"l":16,"k":"blank","b":"筆記頁"},{"t":"img","s":"pg/t51.webp","l":17,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t52.webp","l":17,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t53.webp","l":17,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t54.webp","l":17,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/L17.webp","l":17,"k":"vocab","b":"單字例句"},{"t":"img","s":"h/g/g12.webp","l":17,"k":"gram","b":"文法練習 1/1"},{"t":"img","s":"pg/t55.webp","l":18,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t56.webp","l":18,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t57.webp","l":18,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t58.webp","l":18,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/L18.webp","l":18,"k":"vocab","b":"單字例句"},{"t":"blank","s":null,"l":18,"k":"blank","b":"筆記頁"},{"t":"img","s":"pg/t59.webp","l":19,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t60.webp","l":19,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t61.webp","l":19,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t62.webp","l":19,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/L19.webp","l":19,"k":"vocab","b":"單字例句"},{"t":"blank","s":null,"l":19,"k":"blank","b":"筆記頁"},{"t":"img","s":"pg/t63.webp","l":20,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t64.webp","l":20,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t65.webp","l":20,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t66.webp","l":20,"k":"text","b":"課本 4/4"},{"t":"img","s":"pg/t67.webp","l":21,"k":"text","b":"課本 1/4"},{"t":"img","s":"pg/t68.webp","l":21,"k":"text","b":"課本 2/4"},{"t":"img","s":"pg/t69.webp","l":21,"k":"text","b":"課本 3/4"},{"t":"img","s":"pg/t70.webp","l":21,"k":"text","b":"課本 4/4"},{"t":"img","s":"h/g/g16.webp","l":21,"k":"gram","b":"文法練習 1/1"},{"t":"blank","s":null,"l":21,"k":"blank","b":"筆記頁"},{"t":"img","s":"pg/t71.webp","l":22,"k":"gloss","b":"Glossary 1/7"},{"t":"img","s":"pg/t72.webp","l":22,"k":"gloss","b":"Glossary 2/7"},{"t":"img","s":"pg/t73.webp","l":22,"k":"gloss","b":"Glossary 3/7"},{"t":"img","s":"pg/t74.webp","l":22,"k":"gloss","b":"Glossary 4/7"},{"t":"img","s":"pg/t75.webp","l":22,"k":"gloss","b":"Glossary 5/7"},{"t":"img","s":"pg/t76.webp","l":22,"k":"gloss","b":"Glossary 6/7"},{"t":"img","s":"pg/t77.webp","l":22,"k":"gloss","b":"Glossary 7/7"}],"lessons":[{"n":1,"t":"My mouth is small."},{"n":2,"t":"We need to wash our hands."},{"n":3,"t":"Follow-up (L1–L2)"},{"n":4,"t":"Can you draw an oval?"},{"n":5,"t":"I have fifteen markers."},{"n":6,"t":"Follow-up (L4–L5)"},{"n":7,"t":"I like this blue shirt."},{"n":8,"t":"Do you like them?"},{"n":9,"t":"Follow-up (L7–L8)"},{"n":10,"t":"Review (L1–L9)"},{"n":11,"t":"What time is the class?"},{"n":12,"t":"How much is this magazine?"},{"n":13,"t":"Follow-up (L11–L12)"},{"n":14,"t":"They're in the drawer."},{"n":15,"t":"It's in front of the fireplace."},{"n":16,"t":"Can you see him?"},{"n":17,"t":"Can we get some beef?"},{"n":18,"t":"I like strawberries."},{"n":19,"t":"Follow-up (L17–L18)"},{"n":20,"t":"Review (L11–L19)"},{"n":21,"t":"Review (L1–L20)"}]};
+const P=D.P,L=D.lessons,N=P.length,NL=Math.ceil(N/2);
+P.forEach(p=>{p.b=p.b.replace("課本","Textbook").replace("單字例句","Vocab & Sentences").replace("文法練習","Grammar Practice").replace("筆記頁","Notes").replace("封面","Cover").replace("目錄","Contents")});
+const $=s=>document.querySelector(s);
+const book=$("#book"),sel=$("#sel"),rng=$("#rng");
+const R=0.7;let W=300,H=430,single=false,f=0,k=0; // f flipped leaves (spread mode), k current page (single mode)
+const TL={cover:"Cover",toc:"Contents",text:"Textbook",vocab:"Vocab & Sentences",gram:"Grammar Practice",blank:"Notes",gloss:"Glossary"};
+function lessonName(l){return l===0?"Cover & Contents":l===22?"Glossary":`Lesson ${l}`}
+// options
+(function(){const o=[];o.push(`<option value="0">Cover & Contents</option>`);
+ L.forEach(x=>o.push(`<option value="${x.n}">Lesson ${x.n}｜${x.t}</option>`));
+ o.push(`<option value="22">Glossary</option>`);sel.innerHTML=o.join("")})();
+const firstOf=(l,kind)=>P.findIndex(p=>p.l===l&&(!kind||p.k===kind));
+// leaves
+const leaves=[];
+function face(p,cls){const d=document.createElement("div");d.className="face "+cls;
+ if(!p){d.style.cursor="default";d.style.background="#f4f1fa";return d}
+ if(p.t==="blank"){d.innerHTML=`<div class="blank"><span>NOTES</span></div>`;d.style.cursor="default";return d}
+ const i=document.createElement("img");i.alt=p.b;i.draggable=false;i.dataset.src=p.s;d.appendChild(i);return d}
+function buildBook(){book.innerHTML="";leaves.length=0;
+ for(let j=0;j<NL;j++){const lf=document.createElement("div");lf.className="leaf";
+  const a=face(P[2*j],"front"),b=face(P[2*j+1],"back");
+  a.onclick=()=>openLb(2*j);b.onclick=()=>{if(P[2*j+1]&&P[2*j+1].t!=="blank")openLb(2*j+1)};
+  if(P[2*j].t==="blank")a.onclick=null;
+  lf.append(a,b);book.appendChild(lf);leaves.push(lf)}}
+function load(el){const i=el.querySelector("img[data-src]");if(i){i.src=i.dataset.src;i.removeAttribute("data-src")}}
+function layout(){
+ const sw=$("#stage").clientWidth,sh=$("#stage").clientHeight;
+ single=sw<820||sw<sh*1.05;document.body.classList.toggle("single",single);
+ if(single){H=Math.min(sh-10,(sw-16)/R);W=H*R}else{H=Math.min(sh-14,(sw-150)/2/R);W=H*R}
+ book.style.width=(single?W:2*W)+"px";book.style.height=H+"px";
+ leaves.forEach(l=>{l.style.width=W+"px";l.style.height=H+"px"});
+}
+function render(anim=true){
+ if(single){renderSingle();return}
+ {const sg=$("#sg");if(sg)sg.remove()}
+ leaves.forEach((l,j)=>{l.classList.toggle("nt",!anim);const fl=j<f;l.classList.toggle("f",fl);l.style.zIndex=fl?j+1:NL-j;l.classList.toggle("sh",j===f-1||j===f);
+  l.style.display="";l.style.left="50%";
+  if(Math.abs(j-f)<=4)l.querySelectorAll(".face").forEach(load)});
+ book.style.transform=f===0?`translateX(${-W/2}px)`:(f>=NL?`translateX(${W/2}px)`:"translateX(0)");
+ const shown=f>0?2*f-1:0,pg=f===0?0:(P[2*f]?2*f:2*f-1);
+ sync(pg);
+}
+function renderSingle(){
+ // single page mode: each leaf shown as a flat page; reuse leaves as slides
+ book.style.transform="translateX(0)";
+ leaves.forEach(l=>{l.style.display="none"});
+ let host=$("#sg");if(!host){host=document.createElement("div");host.id="sg";host.style.cssText="position:absolute;inset:0";book.appendChild(host);host.onclick=()=>{if(P[k].t!=="blank")openLb(k)}}
+ const p=P[k];host.style.width=W+"px";host.style.height=H+"px";host.innerHTML="";
+ const d=face(p,"front");d.style.position="absolute";d.style.inset="0";d.style.transform="none";d.querySelectorAll("img").forEach(i=>{i.src=i.dataset.src});host.appendChild(d);
+ sync(k);
+}
+function sync(pg){
+ const p=P[pg];
+ const lab=p.k==="cover"?"Cover":p.k==="toc"?p.b:p.k==="gloss"?p.b:`${lessonName(p.l)}  ${p.b}`;
+ $("#info").innerHTML=`${p.l>0&&p.l<22?`Lesson ${p.l}`:lessonName(p.l)}<b>${TL[p.k]||""}</b>`;
+ $("#cnt").textContent=`Page ${pg+1} / ${N}`;
+ rng.max=single?N-1:NL;rng.value=single?k:f;
+ sel.value=String(p.l);
+ const has=kd=>P.some(x=>x.l===p.l&&x.k===kd);
+ $("#jT").disabled=!(p.l>0&&p.l<22);$("#jV").disabled=!has("vocab");$("#jG").disabled=!has("gram");
+ $("#prev").disabled=single?k<=0:f<=0;$("#next").disabled=single?k>=N-1:f>=NL;
+ lbSync=pg;
+}
+let lbSync=0;
+function goPage(i,anim=true){
+ i=Math.max(0,Math.min(N-1,i));
+ if(single){k=i;render(false);return}
+ const target=i===0?0:Math.ceil(i/2); // spread containing i: left=2s-1,right=2s
+ setSpread(target,anim);
+}
+function setSpread(t,anim=true){
+ t=Math.max(0,Math.min(NL,t));
+ if(Math.abs(t-f)>2||!anim){f=t;render(false);return}
+ // animate step by step
+ const step=()=>{if(f===t)return;f+=t>f?1:-1;render(true);if(f!==t)setTimeout(step,260)};step();
+}
+function next(){if(single){if(k<N-1){k++;render(false)}}else if(f<NL){f++;render(true)}}
+function prev(){if(single){if(k>0){k--;render(false)}}else if(f>0){f--;render(true)}}
+$("#next").onclick=next;$("#prev").onclick=prev;
+sel.onchange=()=>{const l=+sel.value;goPage(l===0?0:firstOf(l,l===22?"gloss":"text"),true)};
+$("#jT").onclick=()=>goPage(firstOf(+sel.value,"text"));
+$("#jV").onclick=()=>goPage(firstOf(+sel.value,"vocab"));
+$("#jG").onclick=()=>goPage(firstOf(+sel.value,"gram"));
+rng.oninput=()=>{const v=+rng.value;if(single){k=v;render(false)}else{f=v;render(false)}};
+$("#fs").onclick=()=>{const e=document.documentElement;if(document.fullscreenElement)document.exitFullscreen();else (e.requestFullscreen||e.webkitRequestFullscreen).call(e)};
+// keys
+addEventListener("keydown",e=>{
+ if($("#lb").classList.contains("on")){if(e.key==="Escape")closeLb();else if(e.key==="ArrowRight")lbGo(1);else if(e.key==="ArrowLeft")lbGo(-1);return}
+ if(e.target.tagName==="SELECT")return;
+ if(e.key==="ArrowRight"||e.key===" "||e.key==="PageDown"){e.preventDefault();next()}
+ else if(e.key==="ArrowLeft"||e.key==="PageUp"){e.preventDefault();prev()}
+ else if(e.key==="Home")goPage(0);else if(e.key==="End")goPage(N-1)});
+// swipe
+let sx=null;$("#stage").addEventListener("touchstart",e=>{sx=e.touches[0].clientX},{passive:true});
+$("#stage").addEventListener("touchend",e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>60){dx<0?next():prev()}});
+// lightbox
+let lbi=0;
+function openLb(i){lbi=i;$("#lb").classList.add("on");lbShow()}
+function lbShow(){let p=P[lbi];$("#lbi").src=p.s;$("#lbt").textContent=`${lessonName(p.l)}  ${p.b}`;$("#lbc").classList.remove("z");$("#lbz").textContent="🔍 Zoom in";$("#lbc").scrollTo(0,0)}
+function lbGo(d){let j=lbi+d;while(j>=0&&j<N&&P[j].t==="blank")j+=d;if(j<0||j>=N)return;lbi=j;lbShow();}
+function closeLb(){$("#lb").classList.remove("on");goPage(lbi,false)}
+$("#lbp").onclick=()=>lbGo(-1);$("#lbn").onclick=()=>lbGo(1);$("#lbx").onclick=closeLb;
+const tz=()=>{const c=$("#lbc");c.classList.toggle("z");$("#lbz").textContent=c.classList.contains("z")?"🔍 Zoom out":"🔍 Zoom in";if(c.classList.contains("z")){c.scrollTo((c.scrollWidth-c.clientWidth)/2,0)}};
+$("#lbz").onclick=tz;$("#lbi").onclick=tz;
+$("#lb").addEventListener("click",e=>{if(e.target.id==="lbc")closeLb()});
+// init
+buildBook();layout();
+addEventListener("resize",()=>{layout();render(false)});
+const h=location.hash.match(/#p(\d+)/);goPage(h?+h[1]:0,false);
+</script></body></html>
