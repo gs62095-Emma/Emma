@@ -1,0 +1,8 @@
+{
+  "name": "kingdom-sync",
+  "main": "worker.js",
+  "compatibility_date": "2025-01-01",
+  "kv_namespaces": [
+    { "binding": "KV", "id": "544e3d27f8984fc0809c88eadaf17e37" }
+  ]
+}
