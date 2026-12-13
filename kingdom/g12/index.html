@@ -2172,7 +2172,7 @@ function h32(s, seed) { let h = seed >>> 0; for (let i = 0; i < s.length; i++) {
 const hid = s => h32(s, 2166136261) + h32(s, 5381);
 const isHan = c => /[㐀-鿿]/.test(c);
 const uniq = a => [...new Set(a)];
-const validName = n => /^[A-Za-z][A-Za-z .'-]{0,19}$/.test(String(n).trim());
+const validName = n => /^[A-Za-z][A-Za-z .'-]{0,19}( [\u3400-\u9fff]{1,6})?$/.test(String(n).trim());
 
 /* ---------- 狀態 ---------- */
 const S = { school: LS.get('school', null), grade: LS.get('grade', null), subj: LS.get('subj', 'gy') === 'math' ? 'math' : 'gy', view: 'home', sess: null, lesson: null, shopTab: 'gacha', wr: null };
@@ -2586,8 +2586,8 @@ function renderHome() {
     <div class="board"><div class="label">① 選學校</div><div class="pick">${C.schools.map(s => `<button class="pk ${S.school === s ? 'on' : ''}" data-act="school" data-v="${s}">${s}</button>`).join('')}</div>
     <div class="label">② 選年級</div><div class="pick">${C.grades.map(g => `<button class="pk ${S.grade === g ? 'on' : ''}" data-act="grade" data-v="${g}">${g === 1 ? '一' : '二'}年級${S.school ? `<small>${C.schoolVersionMap[S.school][g]}版</small>` : ''}</button>`).join('')}</div>
     <div class="label">③ 選科目</div><div class="pick"><button class="pk ${S.subj !== 'math' ? 'on' : ''}" data-act="subj" data-v="gy">📖 國語${S.school && S.grade ? `<small>${pub}版</small>` : ''}</button><button class="pk ${S.subj === 'math' ? 'on' : ''}" data-act="subj" data-v="math">🔢 數學${S.school && S.grade ? `<small>${C.mathVersionMap[S.school][S.grade]}版</small>` : ''}</button></div>
-    <div class="label">④ 我的英文名字（錯題簿和金幣都存在這裡）</div>
-    <div class="row"><input class="name" id="nm" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="例如 Amy" value="${esc(me())}"><button class="btn teal sm" data-act="setname">確定</button></div>
+    <div class="label">④ 我的英文名字（錯題簿和金幣都存在這裡；班上有同名的才在後面空一格加中文名字，例如 Amy 小明）</div>
+    <div class="row"><input class="name" id="nm" maxlength="27" autocomplete="off" autocapitalize="words" placeholder="例如 Amy（同名：Amy 小明）" value="${esc(me())}"><button class="btn teal sm" data-act="setname">確定</button></div>
     ${names.length ? `<div class="row" style="margin-top:.6rem">${names.map(n => `<button class="chip ${n === me() ? 'on' : ''}" data-act="pickname" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
     <div class="row" style="margin-top:1rem">${ZY.toggleHtml()}</div>
     <div class="row c" style="margin-top:1.1rem"><button class="btn gold" data-act="enter" ${ok ? '' : 'disabled'}>🏮 進入夜市</button></div>

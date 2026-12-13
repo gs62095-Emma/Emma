@@ -908,12 +908,12 @@ function goLogin() {
   S.view = 'login'; S.P = null;
   show('<div class="screen login"><div class="sign wood"><h1>🌲 森林學習探險隊 🌲</h1><p>五年級・數學　國語　社會　自然</p></div>' + mascot('', 'big') +
     '<div class="paper lbox"><h3>1. 選你的學校</h3><div class="schools">' + Object.keys(SITE.schools).map(s => '<button class="btn school' + (S.school === s ? ' go' : '') + '" data-a="pickSchool" data-s="' + s + '">' + s + '</button>').join('') + '</div>' +
-    '<h3>2. 輸入你的英文名字</h3><input id="nm" class="inp" maxlength="20" placeholder="例如：Amy" autocomplete="off" value="' + esc(S.name || '') + '"><h3>3. 班級座號（選填）</h3><input id="cls" class="inp" maxlength="8" placeholder="例如：501-07（同名同學請填）" autocomplete="off" value="' + esc(S.cls || '') + '"><p class="small">同一個英文名字＋班級座號會接續上次的進度，請不要輸入別人的名字喔。</p>' +
+    '<h3>2. 輸入你的英文名字</h3><input id="nm" class="inp" maxlength="20" placeholder="例如：Amy" autocomplete="off" value="' + esc(S.name || '') + '"><h3>3. 中文名字（同名才填）</h3><input id="cls" class="inp" maxlength="8" placeholder="同校有同名同學才填，例如：小明" autocomplete="off" value="' + esc(S.cls || '') + '"><p class="small">同一個英文名字（同名時加中文名字）會接續上次的進度，請不要輸入別人的名字喔。</p>' +
     '<button class="btn go big" data-a="login">出發！</button></div><button class="btn tlink" data-a="teacherOpen">👩‍🏫 老師入口</button><div class="sync"></div></div>');
 }
 A.pickSchool = d => { S.school = d.s; S.name = ($('#nm') || {}).value || ''; S.cls = ($('#cls') || {}).value || ''; goLogin(); };
 A.login = async () => {
-  const nm = ($('#nm').value || '').trim(); const cl = ($('#cls') ? $('#cls').value : '').trim(); if (!S.school) return toast('請先選學校'); if (!/^[A-Za-z][A-Za-z .'-]{0,19}$/.test(nm)) return toast('請用英文名字（英文字母，可含空格、句點、連字號）'); if (!/^[0-9A-Za-z-]{0,8}$/.test(cl)) return toast('班級座號只能是數字、英文字母或連字號');
+  const nm = ($('#nm').value || '').trim(); const cl = ($('#cls') ? $('#cls').value : '').trim(); if (!S.school) return toast('請先選學校'); if (!/^[A-Za-z][A-Za-z .'-]{0,19}$/.test(nm)) return toast('請用英文名字（英文字母，可含空格、句點、連字號）'); if (!/^[0-9A-Za-z\-\u4e00-\u9fff]{0,8}$/.test(cl)) return toast('中文名字請輸入 1～6 個中文字（沒有同名就留空）');
   S.name = nm; S.cls = cl; S.teacher = false; _unitCache = {}; let P = LS.get(lsKey(), null) || { key: docKey(), name: nm, school: S.school }; S.P = pNorm(P); S.P.name = nm; S.P.cls = cl; S.P.school = S.school; saveP();
   await cloudInit(); if (Cloud.db) { toast('☁ 正在讀取你的進度…', 1500); await syncNow(); }
   dailySign(true); goMap();

@@ -592,7 +592,7 @@ function login(){
   <div class="sch">${Object.entries(SCHOOLS).map(([k,v],i)=>`<button class="btn ${['','gold','blue'][i]} ${sel===k?'sel':''}" data-a="school" data-k="${k}">${v.name}</button>`).join('')}</div>
   <p style="font-weight:900;margin:.4em 0">輸入你的英文名字：</p>
   <input class="txt" id="nm" maxlength="20" placeholder="例如 Emma" autocomplete="off" value="${esc(view.name_||'')}">
-  <p>同名學生請使用不同的固定代號（選填，舊帳號留空）。</p><input class="small" id="studentId" maxlength="12" placeholder="學生代號" value="${esc(view.studentId||'')}">
+  <p>同校同名的同學，才需要再填中文名字（沒有同名就留空）。</p><input class="small" id="studentId" maxlength="12" placeholder="中文名字（同名才填）" value="${esc(view.studentId||'')}">
   <div style="margin-top:12px"><button class="btn" data-a="start" style="font-size:clamp(18px,2.6vw,28px)">開始闖關 ▶</button></div>
   <div style="margin-top:10px"><button class="btn sm gray" data-a="teacher">👩‍🏫 老師專區</button></div>
   <div style="margin-top:8px">${warnBar()}</div></div></div>`;
@@ -860,7 +860,7 @@ document.addEventListener('click',async e=>{
  if(view.name==='play'&&$('.modal')&&a!=='opencap')return;
   if(a==='school'){view.school=t.dataset.k;view.name_=$('#nm')?.value||'';view.studentId=$('#studentId')?.value||'';render();return}
   if(a==='start'){const nm=($('#nm').value||'').trim();if(!view.school)return toast('請先選學校');if(!/^[A-Za-z][A-Za-z ]{0,18}$/.test(nm))return toast('請用英文字母輸入名字');
-    const id=($('#studentId')?.value||'').trim().toLowerCase();if(id&&!/^[a-z0-9-]{1,12}$/.test(id))return toast('學生代號限英數及連字號');loginBusy=true;t.disabled=true;try{await loadStudent(view.school,nm,id);if(Object.keys(S.attempts).length&&!settleInterrupted())throw new Error('中斷作業未能保存');if(!signin())throw new Error('簽到未能保存');go('map')}catch(e){unlockAccount();S=null;SK=null;toast(e?.message&&/同一帳號|舊帳號|雲端|逾時|存檔|儲存/.test(e.message)?e.message:'登入失敗；請檢查存檔狀態')}finally{loginBusy=false;if(t.isConnected)t.disabled=false}return}
+    const id=($('#studentId')?.value||'').trim().toLowerCase();if(id&&!/^[a-z0-9\-\u4e00-\u9fff]{1,12}$/.test(id))return toast('中文名字請輸入 1～6 個中文字');loginBusy=true;t.disabled=true;try{await loadStudent(view.school,nm,id);if(Object.keys(S.attempts).length&&!settleInterrupted())throw new Error('中斷作業未能保存');if(!signin())throw new Error('簽到未能保存');go('map')}catch(e){unlockAccount();S=null;SK=null;toast(e?.message&&/同一帳號|舊帳號|雲端|逾時|存檔|儲存/.test(e.message)?e.message:'登入失敗；請檢查存檔狀態')}finally{loginBusy=false;if(t.isConnected)t.disabled=false}return}
   if(a==='logout'){if(!storageOK&&!localBlocked&&!save())return toast('尚未成功存檔，請勿換人');if(localBlocked&&!window.confirm('此頁已停止存檔，換人會放棄尚未儲存的變更。確定？'))return;flushSave(SK);unlockAccount();S=null;SK=null;localBlocked=false;storageOK=true;storageMessage='';syncMessage='';go('login');return}
   if(a==='login'){go('login');return}
   if(a==='map'){clearInterval(kartLoop);go('map');return}

@@ -245,8 +245,8 @@ input,textarea,pre,.backupText{user-select:text;-webkit-user-select:text}
     <div id="schools" style="display:flex;gap:14px;justify-content:center"></div>
     <div style="font-size:26px;font-weight:900;margin:16px 0 8px">輸入英文名字</div>
     <input type="text" id="nm" aria-label="英文名字" maxlength="16" placeholder="例如 Emma" style="width:270px;text-align:center">
-    <input type="text" id="studentCode" aria-label="學生識別碼" maxlength="24" placeholder="學生識別碼" style="width:210px;font-size:20px;text-align:center">
-    <div style="font-size:16px;margin-top:5px">學生識別碼可留空；同校有同名同學時，請老師分配識別碼。</div>
+    <input type="text" id="studentCode" aria-label="中文名字" maxlength="24" placeholder="中文名字（同名才填）" style="width:210px;font-size:20px;text-align:center">
+    <div style="font-size:16px;margin-top:5px">同校有英文名字相同的同學，才需要再填中文名字；沒有同名就留空。</div>
     <div style="margin-top:18px"><button class="btn gold" id="go">出發探險 ➜</button>
     <button class="btn blue sm" id="goT">老師入口</button></div>
     <div id="verinfo" style="margin-top:10px;font-size:19px;font-weight:700"></div>
@@ -449,7 +449,7 @@ function assignments(sc){return readAssignments(sc).items}
 /* ===== 首頁 ===== */
 let sel=null;
 Object.keys(SCHOOLS).forEach(s=>{const b=document.createElement('button');b.className='shell';b.textContent=s;b.onclick=()=>{sel=s;$$('#schools .shell').forEach(x=>x.style.outline='');b.style.outline='5px solid #ffcc00';const v=SCHOOLS[s];$('#verinfo').textContent='115上 四年級版本：國語'+v.chi+'・數學'+v.math+'・自然'+v.sci+'・社會'+v.soc};$('#schools').appendChild(b)});
-$('#go').onclick=()=>{const nm=$('#nm').value.trim(),code=$('#studentCode').value.trim();if(!sel)return toast('請先選學校');if(!/^[A-Za-z][A-Za-z .'-]{0,15}$/.test(nm))return toast('請輸入英文名字');if(code&&!/^[A-Za-z0-9_-]{1,24}$/.test(code))return toast('識別碼限英數、底線及連字號');if(!loadU(sel,nm,code))return;dailySign();openMap()};
+$('#go').onclick=()=>{const nm=$('#nm').value.trim(),code=$('#studentCode').value.trim();if(!sel)return toast('請先選學校');if(!/^[A-Za-z][A-Za-z .'-]{0,15}$/.test(nm))return toast('請輸入英文名字');if(code&&!/^[A-Za-z0-9_\u4e00-\u9fff-]{1,24}$/.test(code))return toast('中文名字請輸入中文字（沒有同名就留空）');if(!loadU(sel,nm,code))return;dailySign();openMap()};
 // 離線 PIN 只防誤觸，不是安全認證。
 $('#goT').onclick=()=>ask('老師登入','本機老師入口（僅防誤觸）',p=>{if(p==='5895')openTeacher();else toast('密碼錯誤')},null,true);
 $('#mHome').onclick=()=>{cancelQuiz();stopKey();U=null;savedKey=null;savedRaw=null;savedU=null;$('#studentCode').value='';$('#nm').value='';clearTimeout(tT);$('#toast').style.display='none';show('home')};
@@ -511,7 +511,7 @@ const BUILTIN={"sci":{"康軒":[{"u":"地表的動與靜","tag":"地表物質有
 const VERSIONS=['南一','翰林','康軒'], TERM='115上';
 function versionFor(k,sc=U&&U.school){return SCHOOLS[sc]&&SCHOOLS[sc][k]||''}
 function packKey(k,v){return 'sea4:pack:'+k+':'+TERM+':'+v}
-function validStudentIdentity(v,key){return obj(v)&&own(SCHOOLS,v.school)&&typeof v.name==='string'&&/^[A-Za-z][A-Za-z .'-]{0,15}$/.test(v.name)&&v.name.trim()===v.name&&(!own(v,'code')||typeof v.code==='string'&&(!v.code||/^[A-Za-z0-9_-]{1,24}$/.test(v.code)))&&key===ukey(v.school,v.name,v.code||'')}
+function validStudentIdentity(v,key){return obj(v)&&own(SCHOOLS,v.school)&&typeof v.name==='string'&&/^[A-Za-z][A-Za-z .'-]{0,15}$/.test(v.name)&&v.name.trim()===v.name&&(!own(v,'code')||typeof v.code==='string'&&(!v.code||/^[A-Za-z0-9_\u4e00-\u9fff-]{1,24}$/.test(v.code)))&&key===ukey(v.school,v.name,v.code||'')}
 function validScore(v){return obj(v)&&Number.isInteger(v.n)&&v.n>=1&&v.n<=30&&Number.isInteger(v.r)&&v.r>=0&&v.r<=v.n&&Number.isFinite(v.t)&&v.t>=0}
 function validAssignmentResult(v){return validScore(v)&&['first','latest','best'].every(k=>!own(v,k)||validScore(v[k]))&&(!own(v,'attempts')||Number.isSafeInteger(v.attempts)&&v.attempts>=1)}
 function validSignDate(v){if(v==='')return true;if(typeof v!=='string'||!/^\d{4}-\d{1,2}-\d{1,2}$/.test(v))return false;const [y,m,d]=v.split('-').map(Number);const dt=new Date(0);dt.setFullYear(y,m-1,d);return dt.getFullYear()===y&&dt.getMonth()===m-1&&dt.getDate()===d}

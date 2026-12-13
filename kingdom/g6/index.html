@@ -296,13 +296,13 @@ const obj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const nameOK=x=>typeof x==='string'&&/^[A-Za-z][A-Za-z ]{0,19}$/.test(x);
 const nat=(x,max=1000000000)=>Number.isSafeInteger(x)&&x>=0?Math.min(x,max):0;
 const validQ=q=>obj(q)&&SUBJECTS.includes(q.subj)&&typeof q.q==='string'&&typeof q.card==='string'&&typeof q.topic==='string'&&Array.isArray(q.opts)&&q.opts.length===4&&q.opts.every(o=>typeof o==='string')&&new Set(q.opts).size===4&&Number.isInteger(q.a)&&q.a>=0&&q.a<4;
-const fresh=(school,name)=>({school,name,coins:0,stars:{},earnedStars:{},best:{},mistakes:[],log:[],gift:[],keys:0,pairs:[],gameAwards:[]});
-const profileID=(school,name)=>school+'|'+name.toLowerCase().replace(/ +/g,' ');
+const fresh=(school,name,cn='')=>({school,name,...(cn?{cn}:{}),coins:0,stars:{},earnedStars:{},best:{},mistakes:[],log:[],gift:[],keys:0,pairs:[],gameAwards:[]});
+const cnOK=x=>x===''||(typeof x==='string'&&/^[\u4e00-\u9fff]{1,6}$/.test(x)); const profileID=(school,name,cn='')=>school+'|'+name.toLowerCase().replace(/ +/g,' ')+(cn?'|'+cn:'');
 const GIFTS=['🧑‍🚀太空隊員','🚀宇宙飛船','👽外星夥伴','🪄特別道具','🛰️衛星','☄️彗星','🌟星星徽章','🛸小飛碟'];
 const PAIRS=[['光合作用','植物利用光能製造養分'],['凝結','氣體變液體'],['憲法','國家根本大法'],['玉山','臺灣第一高峰'],['受教權','接受教育的權利'],['納稅義務','依法繳稅']];
 let storageOK=true, damaged=false, conflict=false, lastRaw=null, migrated=false;
 function clean(p,legacy=false){
- const x=fresh(p.school,p.name);x.coins=nat(p.coins);x.keys=nat(p.keys,5);
+ const x=fresh(p.school,p.name,p.cn||'');x.coins=nat(p.coins);x.keys=nat(p.keys,5);
  for(const field of ['stars','earnedStars','best'])if(obj(p[field]))for(const k of Object.keys(p[field])){
   if(k==='final'||SUBJECTS.some(s=>k===s+'|boss'||topicsOf(s).some(t=>k===s+'|'+t)))x[field][k]=nat(p[field][k],field==='best'?40:3);
  }
@@ -319,7 +319,7 @@ function clean(p,legacy=false){
 }
 function load(){const d={last:'',profiles:{}};
  try{lastRaw=localStorage.getItem(KEY);let raw=lastRaw;const legacy=raw===null;if(legacy)raw=localStorage.getItem(LEGACY_KEY);if(raw!==null){const v=JSON.parse(raw);if(!obj(v)||!obj(v.profiles))throw Error('格式錯誤');
-  for(const id of Object.keys(v.profiles)){const p=v.profiles[id];if(obj(p)&&own(SCHOOLS,p.school)&&nameOK(p.name)&&id===profileID(p.school,p.name))d.profiles[id]=clean(p,legacy);else damaged=true}
+  for(const id of Object.keys(v.profiles)){const p=v.profiles[id];if(obj(p)&&own(SCHOOLS,p.school)&&nameOK(p.name)&&cnOK(p.cn||'')&&id===profileID(p.school,p.name,p.cn||''))d.profiles[id]=clean(p,legacy);else damaged=true}
   if(typeof v.last==='string'&&own(d.profiles,v.last))d.last=v.last;
   migrated=legacy;
  }}catch(e){damaged=true}
@@ -341,11 +341,11 @@ function spacePlanet(s){return 'planet'+Math.max(0,SUBJECTS.indexOf(s))}
 function spaceBoss(s){return 'boss'+(SUBJECTS.includes(s)?SUBJECTS.indexOf(s):4)}
 function render(h){app.innerHTML=h;notice();window.scrollTo(0,0)}
 function topbar(back=''){return `<div class="top">${back?`<button class="btn s" onclick="${back}">← 返回</button>`:''}<div class="logo">宇宙學習特攻隊</div><span class="chip">6年級</span><div class="sp"></div>${S?`<span class="chip">🧑‍🚀 ${esc(S.name)}</span><span class="chip">🪙 ${S.coins}</span>`:''}</div><div id="storageWarning" class="warn" hidden></div>`}
-let draftSchool=null,draftName='';
-function home(){leave();draftSchool=S?S.school:null;draftName=S?S.name:'';drawHome()}
-function drawHome(){render(topbar()+`<div class="card" style="text-align:center"><div class="space-home-art" aria-hidden="true">${SUBJECTS.map(s=>spaceArt(spaceCrew(s))).join('')}</div><div class="big stars">宇宙學習特攻隊</div><p>四顆星球任務與畢業總複習！</p>${migrated?'<p class="warn">已讀取第二版資料：保留個人紀錄與既有獎勵，擴充題庫的星等、魔王及總複習須重新驗證。</p>':''}<div class="grid g3" style="max-width:640px;margin:10px auto">${Object.keys(SCHOOLS).map(s=>`<button class="btn ${draftSchool===s?'g':'b'}" onclick="setSchool('${s}')">🏫 ${s}</button>`).join('')}</div><p>英文名字：<input id="nm" value="${esc(draftName)}" placeholder="例如 Amy" maxlength="20" autocomplete="off"></p><p>同校同名會使用同一份本機進度，請使用不同名字區分學生。</p><button class="btn" onclick="start()">🚀 出發！</button><p><button class="btn s b" onclick="teacher()">👩‍🏫 老師端</button> <button class="btn s b" onclick="team()">👥 四隊輪流答題</button></p></div>`)}
-function setSchool(s){if(!own(SCHOOLS,s))return;draftName=$('nm').value;draftSchool=s;drawHome()}
-function start(){const n=$('nm').value.trim().replace(/ +/g,' ');if(!own(SCHOOLS,draftSchool)){alert('請先選學校');return}if(!nameOK(n)){alert('請輸入英文名字');return}const id=profileID(draftSchool,n);if(!own(DB.profiles,id))DB.profiles[id]=fresh(draftSchool,n);S=DB.profiles[id];DB.last=id;save();map()}
+let draftSchool=null,draftName='',draftCn='';
+function home(){leave();draftSchool=S?S.school:null;draftName=S?S.name:'';draftCn=S?(S.cn||''):'';drawHome()}
+function drawHome(){render(topbar()+`<div class="card" style="text-align:center"><div class="space-home-art" aria-hidden="true">${SUBJECTS.map(s=>spaceArt(spaceCrew(s))).join('')}</div><div class="big stars">宇宙學習特攻隊</div><p>四顆星球任務與畢業總複習！</p>${migrated?'<p class="warn">已讀取第二版資料：保留個人紀錄與既有獎勵，擴充題庫的星等、魔王及總複習須重新驗證。</p>':''}<div class="grid g3" style="max-width:640px;margin:10px auto">${Object.keys(SCHOOLS).map(s=>`<button class="btn ${draftSchool===s?'g':'b'}" onclick="setSchool('${s}')">🏫 ${s}</button>`).join('')}</div><p>英文名字：<input id="nm" value="${esc(draftName)}" placeholder="例如 Amy" maxlength="20" autocomplete="off"></p><p>中文名字：<input id="cn" value="${esc(draftCn)}" placeholder="同名才填" maxlength="6" autocomplete="off" style="width:7em"></p><p>同校有英文名字相同的同學，才需要再填中文名字；沒有同名就留空。</p><button class="btn" onclick="start()">🚀 出發！</button><p><button class="btn s b" onclick="teacher()">👩‍🏫 老師端</button> <button class="btn s b" onclick="team()">👥 四隊輪流答題</button></p></div>`)}
+function setSchool(s){if(!own(SCHOOLS,s))return;draftName=$('nm').value;draftCn=$('cn')?$('cn').value:'';draftSchool=s;drawHome()}
+function start(){const n=$('nm').value.trim().replace(/ +/g,' ');if(!own(SCHOOLS,draftSchool)){alert('請先選學校');return}if(!nameOK(n)){alert('請輸入英文名字');return}const cn=($('cn').value||'').trim();if(!cnOK(cn)){alert('中文名字請輸入 1～6 個中文字（沒有同名就留空）');return}const id=profileID(draftSchool,n,cn);if(!own(DB.profiles,id))DB.profiles[id]=fresh(draftSchool,n,cn);S=DB.profiles[id];DB.last=id;save();map()}
 const stars=n=>'★'.repeat(n)+'☆'.repeat(3-n);
 const levelKey=(s,t)=>s+'|'+t;
 const passed=k=>S.stars[k]>=2;
