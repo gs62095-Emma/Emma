@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>長頸鹿學習王國・管理員</title>
+<style>
+body{margin:0;background:#1f1a45;color:#3b2416;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif}
+.w{max-width:900px;margin:0 auto;padding:16px}
+h1{color:#ffd36a;margin:8px 0 14px}
+.c{background:#fff7e0;border:3px solid #ffb703;border-radius:18px;padding:16px 18px;margin:14px 0}
+.c h2{margin:0 0 10px;font-size:20px}
+button{font-size:16px;padding:8px 14px;border-radius:12px;border:2px solid #c98a1b;background:#ffd36a;color:#3b2416;font-weight:700;cursor:pointer;margin:3px}
+button.r{background:#ff8a80;border-color:#c0392b}button.g{background:#e0e0e0;border-color:#999}
+input[type=text],input[type=password],input[type=number]{font-size:16px;padding:7px 10px;border:2px solid #c98a1b;border-radius:10px;background:#fff}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e6c98a;padding:6px 8px;text-align:left;vertical-align:middle}
+.tag{display:inline-block;background:#ffe9a8;border-radius:8px;padding:1px 8px;margin:1px;font-size:14px}.off{opacity:.5}
+.ok{color:#1b7f3b;font-weight:800}.bad{color:#c0392b;font-weight:800}
+.m{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}.m .b{background:#fff;border:4px solid #ffb703;border-radius:20px;padding:22px;max-width:92vw;text-align:center}
+.code{font-size:34px;letter-spacing:6px;font-weight:900;background:#fff3c4;padding:8px 14px;border-radius:12px;display:inline-block;margin:8px}
+small{color:#7a5a3a}
+</style></head><body><div class="w"><h1>🦒 長頸鹿學習王國・管理員</h1><div id="app"></div></div>
+<script>
+const $=s=>document.querySelector(s),app=$('#app');
+const api=async(p,o)=>{const r=await fetch('/api/admin/'+p,{method:o?'POST':'GET',headers:{'content-type':'application/json'},body:o?JSON.stringify(o):undefined,cache:'no-store'});const j=await r.json().catch(()=>({}));if(r.status===401)throw 401;if(!r.ok)throw new Error(j.error||'失敗');return j};
+const PN={zone:'教師專區',assign:'派作業',ink:'書寫工具',activate:'離線啟用'};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=t=>t?new Date(t).toLocaleString('zh-TW',{hour12:false}):'—';
+let S=null;
+function login(msg){app.innerHTML=`<div class="c" style="max-width:420px"><h2>管理員登入</h2><p><input type="password" id="k" placeholder="管理員密碼" autocomplete="current-password" style="width:90%"></p><p class="bad">${msg||''}</p><button id="go">登入</button></div>`;const go=async()=>{try{await fetch('/api/admin/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:$('#k').value})}).then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.error||'失敗')});load()}catch(e){login(e.message)}};$('#go').onclick=go;$('#k').onkeydown=e=>{if(e.key==='Enter')go()};$('#k').focus()}
+async function load(){try{S=await api('state');draw()}catch(e){if(e===401)login();else login(e.message)}}
+function draw(){
+const open=S.openUntil>Date.now();
+const here=S.ips.some(x=>x.ip===S.ip);
+app.innerHTML=`
+<div class="c"><h2>🌐 允許使用的網路</h2>
+<p>你現在的網路代號：<b>${esc(S.ip)}</b>　${here?'<span class="ok">✔ 已在允許名單</span>':'<span class="bad">✘ 不在允許名單（管理員不受限制）</span>'}</p>
+<p><input type="text" id="lb" placeholder="名稱（例如：大新國小）" value=""> <button id="addcur">＋ 把「目前這個網路」加入允許</button></p>
+<table>${S.ips.map(x=>`<tr><td>${esc(x.label)}</td><td><small>${esc(x.ip)}</small></td><td><small>${fmt(x.at)}</small></td><td><button class="r" data-rmip="${esc(x.ip)}">移除</button></td></tr>`).join('')||'<tr><td>（還沒有允許的網路——目前只有管理員能進入）</td></tr>'}</table>
+<p><small>在學校用電腦或手機開這個頁面，按「加入允許」，同一間學校的 Wi-Fi 與有線網路通常共用同一個網路代號。若學校網路代號之後改變，請再加入一次。</small></p>
+<p>臨時開放（任何網路都能用）：<input type="number" id="mins" min="1" max="1440" value="60" style="width:80px"> 分鐘 <button id="open">開放</button> ${open?`<span class="bad">開放中，到 ${fmt(S.openUntil)}</span> <button class="g" id="close">立刻關閉</button>`:''}</p></div>
+<div class="c"><h2>👩‍🏫 老師授權</h2>
+<p><input type="text" id="tn" placeholder="老師名字" style="width:150px"> ${S.perms.map(p=>`<label><input type="checkbox" class="np" value="${p}" checked> ${PN[p]}</label>`).join(' ')} <button id="addt">＋ 新增老師並產生邀請碼</button></p>
+<table><tr><th>老師</th><th>權限</th><th>最後登入</th><th></th></tr>${S.teachers.map(t=>`<tr class="${t.disabled?'off':''}"><td><b>${esc(t.name)}</b>${t.disabled?' <span class="bad">已停用</span>':''}</td><td>${S.perms.map(p=>`<label class="tag"><input type="checkbox" data-tp="${t.id}" value="${p}" ${t.perms.includes(p)?'checked':''}> ${PN[p]}</label>`).join('')}</td><td><small>${fmt(t.last)}</small></td><td><button data-reset="${t.id}">重發邀請碼</button><button class="g" data-dis="${t.id}" data-v="${t.disabled?0:1}">${t.disabled?'恢復':'停用'}</button><button class="r" data-del="${t.id}">刪除</button></td></tr>`).join('')||'<tr><td>（還沒有老師）</td></tr>'}</table>
+<p><small>邀請碼只會顯示一次，請馬上複製給老師。停用或刪除後，該老師的下一次連線就會失效（離線中的裝置會在下次連網時失效）。</small></p></div>
+<div class="c"><h2>🔐 裝置授權</h2>
+<p>在學校網路使用過的裝置，會取得一張離線通行證，有效 <input type="number" id="ttl" min="1" max="365" value="${S.ttlDays}" style="width:70px"> 天 <button id="savettl">儲存</button></p>
+<p><button class="r" id="revall">撤銷所有裝置與老師的授權</button> <small>（所有裝置都要重新在學校網路驗證一次；老師的邀請碼不變）</small></p></div>
+<p><button class="g" id="out">登出管理員</button> <a href="/" style="color:#ffd36a">回到學習王國</a></p>`;
+$('#addcur').onclick=()=>act('ip/add',{current:true,label:$('#lb').value});
+document.querySelectorAll('[data-rmip]').forEach(b=>b.onclick=()=>confirm('移除這個網路？')&&act('ip/remove',{ip:b.dataset.rmip}));
+$('#open').onclick=()=>act('open',{minutes:+$('#mins').value});const c=$('#close');if(c)c.onclick=()=>act('open',{minutes:0});
+$('#addt').onclick=async()=>{const name=$('#tn').value.trim();if(!name)return alert('請輸入老師名字');const perms=[...document.querySelectorAll('.np:checked')].map(x=>x.value);try{const j=await api('teacher/add',{name,perms});showCode(name,j.code);load()}catch(e){alert(e.message)}};
+document.querySelectorAll('[data-tp]').forEach(b=>b.onchange=()=>{const id=b.dataset.tp,perms=[...document.querySelectorAll(`[data-tp="${id}"]:checked`)].map(x=>x.value);act('teacher/update',{id,perms},true)});
+document.querySelectorAll('[data-dis]').forEach(b=>b.onclick=()=>act('teacher/update',{id:b.dataset.dis,disabled:b.dataset.v==='1'}));
+document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>confirm('確定刪除這位老師？此動作無法復原。')&&act('teacher/delete',{id:b.dataset.del}));
+document.querySelectorAll('[data-reset]').forEach(b=>b.onclick=async()=>{if(!confirm('重發後舊邀請碼立刻失效，確定嗎？'))return;try{const j=await api('teacher/reset',{id:b.dataset.reset});const t=S.teachers.find(x=>x.id===b.dataset.reset);showCode(t?t.name:'', j.code)}catch(e){alert(e.message)}});
+$('#savettl').onclick=()=>act('ttl',{days:+$('#ttl').value});
+$('#revall').onclick=()=>confirm('所有裝置都需要重新驗證，確定嗎？')&&act('revokeall',{});
+$('#out').onclick=async()=>{await fetch('/api/admin/logout',{method:'POST'});login()};
+}
+async function act(p,o,quiet){try{await api(p,o);if(!quiet)load();else{S=await api('state')}}catch(e){if(e===401)login();else alert(e.message)}}
+function showCode(name,code){const m=document.createElement('div');m.className='m';m.innerHTML=`<div class="b"><h2>${esc(name)} 的邀請碼</h2><div class="code">${code}</div><p>只會顯示這一次，請複製給老師。</p><button id="cp">複製</button><button class="g" id="x">關閉</button></div>`;document.body.appendChild(m);$('#cp').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(code);$('#cp').textContent='已複製'};$('#x').onclick=()=>m.remove()}
+load();
+</script></body></html>

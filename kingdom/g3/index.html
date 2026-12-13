@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
-<head><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script>
+<head><script src="../kg.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script>
 <meta charset="utf-8">
 <title>3年級全科糖果王國</title>
 <meta name="claude:search" content="三年級數學、國語、社會、自然整合的闖關學習網站。選學校、輸入英文名字後，在糖果王國大地圖挑戰四個科目王國的關卡與Boss，賺金幣、扭蛋收集小長頸鹿公仔、用錯題簿把錯的觀念吃掉。粉嫩3D黏土糖果風，也叫甜點糖果王國遊戲闖關網站。">
@@ -889,12 +889,12 @@ document.addEventListener('click',async e=>{
   if(a==='kr'){window._kr&&window._kr();return}
   if(a==='mail'){go('mail');loadAsg();return}
   if(a==='doasg'){const x=view.asg?.find(z=>z.id===t.dataset.id);startAssignment(x);return}
-  if(a==='teacher'){teacherAuth=null;go('teacher');return}
-  if(a==='tlogin'){if(view.name!=='teacher'||view.ok||view.authBusy)return;const owner=view,pw=$('#pw').value;owner.authBusy=true;t.disabled=true;const remote=await verifyTeacher(pw);if(view!==owner)return;teacherAuth=remote||null;owner.authBusy=false;if(remote||pw===TEACHER_PW){view.ok=true;render();refreshAssignmentLevels();if(remote){watchTeacher(owner,remote);tloadClass()}}else{t.disabled=false;toast('密碼不對')}return}
+  if(a==='teacher'){teacherAuth=null;if(window.KG){window.KG.require('zone').then(ok=>{if(ok){go('teacher');view.ok=true;render();refreshAssignmentLevels()}});return}go('teacher');return}
+  if(a==='tlogin'){if(view.name!=='teacher'||view.ok||view.authBusy)return;const owner=view,pw=$('#pw').value;owner.authBusy=true;t.disabled=true;const remote=await verifyTeacher(pw);if(view!==owner)return;teacherAuth=remote||null;owner.authBusy=false;if(remote||(!window.KG&&pw===TEACHER_PW)){view.ok=true;render();refreshAssignmentLevels();if(remote){watchTeacher(owner,remote);tloadClass()}}else{t.disabled=false;toast('密碼不對')}return}
   if(a==='tload'){if(view.name==='teacher'&&view.ok)tloadClass();return}
   if(a==='tproj'){if(view.name!=='teacher'||!view.ok||view.assignBusy)return;const form=teacherForm();view.proj=!view.proj;render();restoreTeacherForm(form);return}
   if(a==='tassign'){
-    if(view.name!=='teacher'||!view.ok||view.assignBusy)return;if(!DB||!teacherRemoteOK())return toast('需要伺服器老師授權才能派作業');if(typeof DB.runTransaction!=='function'||!window.crypto?.subtle)return toast('派作業需要原子交易與安全連線');
+    if(view.name!=='teacher'||!view.ok||view.assignBusy)return;if(window.KG&&!window.KG.can('assign'))return toast('這位老師沒有「派作業」的權限');if(!DB||!teacherRemoteOK())return toast('需要伺服器老師授權才能派作業');if(typeof DB.runTransaction!=='function'||!window.crypto?.subtle)return toast('派作業需要原子交易與安全連線');
     const title=($('#at').value.trim()||'作業').slice(0,80),k=$('#ak').value,iv=$('#ai').value;const sch=$('#tsch').value;
     const doc={title,k,i:iv==='boss'?0:+iv,boss:iv==='boss',curriculum:3,due:$('#ad').value,limit:$('#al').value===''?0:Number($('#al').value),shuffle:$('#ash').checked,t:Date.now()};
     if(!validAssignment({...doc,id:'new'})||!SCHOOLS[sch])return toast('作業設定錯誤');const owner=view;owner.assignBusy=true;t.disabled=true;try{const canonical=JSON.stringify([sch,title,k,doc.i,doc.boss,doc.due,doc.limit,doc.shuffle]);const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canonical));const id=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');if(view!==owner||!teacherRemoteOK())return;const ref=DB.doc('assignments/'+sch+'/list/'+id);let exists=false;await withTimeout(DB.runTransaction(async tx=>{if(view!==owner||!teacherRemoteOK())throw new Error('授權已失效');const sn=await tx.get(ref);if(view!==owner||!teacherRemoteOK())throw new Error('授權已失效');exists=sn.exists;if(!exists)tx.set(ref,doc)}),10000);if(view===owner)toast(exists?'相同設定的作業已派出；如需再派請更改名稱。':'已派出給'+SCHOOLS[sch].name)}catch(err){if(view===owner)toast('派送未確認；可用相同設定重試')}finally{owner.assignBusy=false;if(t.isConnected)t.disabled=false}return}
@@ -1000,7 +1000,7 @@ function ask(){
 }
 root.addEventListener('click',function(e){
  var b=e.target.closest('button');if(!b)return;
- if(b.id==='kgball'){if(dragMoved)return;if(!unlocked)ask();else{unlocked=false;syncUI()}return}
+ if(b.id==='kgball'){if(dragMoved)return;if(!unlocked){if(window.KG){window.KG.require('ink').then(function(ok){if(ok){unlocked=true;root.dataset.mode='draw';syncUI();place()}})}else ask()}else{unlocked=false;syncUI()}return}
  if(b.dataset.t){tool=b.dataset.t;root.dataset.mode='draw'}
  else if(b.dataset.c){color=b.dataset.c;if(tool==='er')tool='pen';root.dataset.mode='draw'}
  else if(b.dataset.s){size=+b.dataset.s;hlSize=size*3.2;erSize=size*6;if(tool==='er')tool='er'}
@@ -1025,5 +1025,6 @@ function endDrag(){if(drag){drag=null;if(dragMoved){try{localStorage.setItem(POS
 ball.addEventListener('pointerup',endDrag);ball.addEventListener('pointercancel',endDrag);
 window.__kgInkApi={state:function(){return {unlocked:unlocked,strokes:strokes.length,tool:tool}}};
 })();</script>
+
 </body>
 </html>

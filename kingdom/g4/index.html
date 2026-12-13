@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
-<head><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script>
+<head><script src="../kg.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>4年級 全科海底探險島</title>
@@ -451,7 +451,7 @@ let sel=null;
 Object.keys(SCHOOLS).forEach(s=>{const b=document.createElement('button');b.className='shell';b.textContent=s;b.onclick=()=>{sel=s;$$('#schools .shell').forEach(x=>x.style.outline='');b.style.outline='5px solid #ffcc00';const v=SCHOOLS[s];$('#verinfo').textContent='115上 四年級版本：國語'+v.chi+'・數學'+v.math+'・自然'+v.sci+'・社會'+v.soc};$('#schools').appendChild(b)});
 $('#go').onclick=()=>{const nm=$('#nm').value.trim(),code=$('#studentCode').value.trim();if(!sel)return toast('請先選學校');if(!/^[A-Za-z][A-Za-z .'-]{0,15}$/.test(nm))return toast('請輸入英文名字');if(code&&!/^[A-Za-z0-9_\u4e00-\u9fff-]{1,24}$/.test(code))return toast('中文名字請輸入中文字（沒有同名就留空）');if(!loadU(sel,nm,code))return;dailySign();openMap()};
 // 離線 PIN 只防誤觸，不是安全認證。
-$('#goT').onclick=()=>ask('老師登入','本機老師入口（僅防誤觸）',p=>{if(p==='5895')openTeacher();else toast('密碼錯誤')},null,true);
+$('#goT').onclick=()=>window.KG?window.KG.require('zone').then(ok=>{if(ok)openTeacher()}):ask('老師登入','本機老師入口（僅防誤觸）',p=>{if(p==='5895')openTeacher();else toast('密碼錯誤')},null,true);
 $('#mHome').onclick=()=>{cancelQuiz();stopKey();U=null;savedKey=null;savedRaw=null;savedU=null;$('#studentCode').value='';$('#nm').value='';clearTimeout(tT);$('#toast').style.display='none';show('home')};
 
 function dateKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -883,7 +883,7 @@ function ask(){
 }
 root.addEventListener('click',function(e){
  var b=e.target.closest('button');if(!b)return;
- if(b.id==='kgball'){if(dragMoved)return;if(!unlocked)ask();else{unlocked=false;syncUI()}return}
+ if(b.id==='kgball'){if(dragMoved)return;if(!unlocked){if(window.KG){window.KG.require('ink').then(function(ok){if(ok){unlocked=true;root.dataset.mode='draw';syncUI();place()}})}else ask()}else{unlocked=false;syncUI()}return}
  if(b.dataset.t){tool=b.dataset.t;root.dataset.mode='draw'}
  else if(b.dataset.c){color=b.dataset.c;if(tool==='er')tool='pen';root.dataset.mode='draw'}
  else if(b.dataset.s){size=+b.dataset.s;hlSize=size*3.2;erSize=size*6;if(tool==='er')tool='er'}
@@ -908,5 +908,6 @@ function endDrag(){if(drag){drag=null;if(dragMoved){try{localStorage.setItem(POS
 ball.addEventListener('pointerup',endDrag);ball.addEventListener('pointercancel',endDrag);
 window.__kgInkApi={state:function(){return {unlocked:unlocked,strokes:strokes.length,tool:tool}}};
 })();</script>
+
 </body>
 </html>

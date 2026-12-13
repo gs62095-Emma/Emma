@@ -1,0 +1,7 @@
+gate/
+cloud/worker.js
+cloud/wrangler.jsonc
+wrangler.jsonc
+node_modules/
+.assetsignore
+.wrangler/

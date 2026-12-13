@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><title>長頸鹿學習王國</title>
+<html lang="zh-Hant"><head><script src="kg.js"></script><meta charset="utf-8"><title>長頸鹿學習王國</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#ff8fbf"><link rel="icon" href="icon-192.png">
 <style>
@@ -26,4 +26,4 @@ a.b:active{transform:translateY(4px)}
 <script>
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 let dp;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;const b=document.createElement('button');b.textContent='📲 安裝到主畫面';b.style.cssText='font:inherit;font-weight:900;padding:12px 22px;border-radius:20px;border:0;background:#ff6aa6;color:#fff;cursor:pointer';b.onclick=()=>dp.prompt();document.getElementById('inst').appendChild(b)});
-</script></body></html>
+</script><p style="position:fixed;right:10px;bottom:6px;margin:0;font-size:13px;opacity:.55"><a href="admin/" style="color:#7a4a2a">管理員</a></p></body></html>

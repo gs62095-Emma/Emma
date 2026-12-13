@@ -1,0 +1,9 @@
+{
+  "name": "kingdom-gate",
+  "main": "gate/worker.js",
+  "compatibility_date": "2025-01-01",
+  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": true },
+  "kv_namespaces": [
+    { "binding": "KV", "id": "544e3d27f8984fc0809c88eadaf17e37" }
+  ]
+}

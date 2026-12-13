@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant-TW">
-<head><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script>
+<head><script src="../kg.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
@@ -3199,7 +3199,7 @@ document.addEventListener('change', e => {
 $app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'tpw') ACT.tlogin(); });
 function doSyncNow() { return new Promise(res => { try { if (typeof window.KINGDOM_SYNC_NOW === 'function') window.KINGDOM_SYNC_NOW().then(res, res); else res(); } catch (e) { res(); } }); }
 Object.assign(ACT, {
-  teacher() { T.ok = false; S.view = 'teacher'; render(); },
+  teacher() { T.ok = false; if (window.KG) { window.KG.require('zone').then(ok => { if (ok) { T.ok = true; T.sch = T.sch || S.school || C.schools[0]; S.view = 'teacher'; render(); tFormFill(); } }); return; } S.view = 'teacher'; render(); },
   tlogin() { const v = ((document.getElementById('tpw') || {}).value || '').trim(); if (v !== TPW) return toast('密碼不對'); T.ok = true; T.sch = T.sch || S.school || C.schools[0]; render(); tFormFill(); },
   tlogout() { T.ok = false; T.proj = false; render(); },
   thome() { T.proj = false; S.view = (S.school && S.grade && me()) ? 'map' : 'home'; render(); },
@@ -3207,7 +3207,7 @@ Object.assign(ACT, {
   async tload() { toast('正在載入全班資料…'); await doSyncNow(); if (S.view === 'teacher' && T.ok) { tRender(); toast('已載入'); } },
   tdel(el) { const a = asgAll().find(x => x.id === el.dataset.id); if (!a) return; if (!confirm('確定刪除「' + a.title + '」？學生就看不到了。')) return; LS.set('asg:' + a.school + '|' + a.id, { id: a.id, school: a.school, del: true, t: Date.now() }); tRender(); },
   tassign() {
-    if (!T.ok) return; const g = id => (document.getElementById(id) || {}).value;
+    if (!T.ok) return; if (window.KG && !window.KG.can('assign')) return toast('這位老師沒有「派作業」的權限'); const g = id => (document.getElementById(id) || {}).value;
     const title = String(g('at') || '').trim().slice(0, 60) || '作業', subj = g('asj') === 'math' ? 'math' : 'gy', grade = +g('agr') || 0, stage = g('ast'), due = g('ad') || '', limit = Math.max(0, Math.min(120, Math.floor(+g('al') || 0)));
     if (!stage) return toast('請先選關卡'); if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) return toast('截止日期格式不對');
     const id = hid(T.sch + '|' + grade + '|' + subj + '|' + stage + '|' + title + '|' + due + '|' + limit);
@@ -3332,7 +3332,7 @@ function ask(){
 }
 root.addEventListener('click',function(e){
  var b=e.target.closest('button');if(!b)return;
- if(b.id==='kgball'){if(dragMoved)return;if(!unlocked)ask();else{unlocked=false;syncUI()}return}
+ if(b.id==='kgball'){if(dragMoved)return;if(!unlocked){if(window.KG){window.KG.require('ink').then(function(ok){if(ok){unlocked=true;root.dataset.mode='draw';syncUI();place()}})}else ask()}else{unlocked=false;syncUI()}return}
  if(b.dataset.t){tool=b.dataset.t;root.dataset.mode='draw'}
  else if(b.dataset.c){color=b.dataset.c;if(tool==='er')tool='pen';root.dataset.mode='draw'}
  else if(b.dataset.s){size=+b.dataset.s;hlSize=size*3.2;erSize=size*6;if(tool==='er')tool='er'}

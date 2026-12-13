@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-Hant"><head><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>5年級 全科森林探險隊</title><meta name="claude:search" content="五年級數學、國語、社會、自然的闖關學習網站。學生選學校、輸入英文名字後，在森林地圖進入四個科目區域闖關，答題、收集金幣、扭蛋與公仔。有老師端可看全班錯題。木頭與羊皮紙的森林探險風格，主角是小長頸鹿。"><style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+<!DOCTYPE html><html lang="zh-Hant"><head><script src="../kg.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>5年級 全科森林探險隊</title><meta name="claude:search" content="五年級數學、國語、社會、自然的闖關學習網站。學生選學校、輸入英文名字後，在森林地圖進入四個科目區域闖關，答題、收集金幣、扭蛋與公仔。有老師端可看全班錯題。木頭與羊皮紙的森林探險風格，主角是小長頸鹿。"><style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:#3b2a18;background:#2f5d34;font-size:20px}
 body.proj{font-size:28px}
 #app{min-height:100vh;overflow:auto;background:radial-gradient(circle at 20% 10%,#7fc27a 0,#4f9a56 35%,#2f6b3a 100%)}
@@ -1066,7 +1066,9 @@ A.assignAdd = async d => { const u = findUnit(d.u); const note = prompt ? '' : '
 A.asgDel = async d => { let list = (await loadAsg()).filter(a => a.id !== d.id); LS.set('asg:' + hid(S.school), list); await cloudSet(asgKey(), { list }); goAssign(); };
 
 /* ---------- 老師端 ---------- */
+A.__tEnter = () => { S.teacher = true; if (!S.school) S.school = Object.keys(SITE.schools)[0]; S.name = 'Teacher'; S.cls = ''; S.P = pNorm(LS.get('tdemo', null) || { key: 'teacher', name: 'Teacher', school: S.school }); _unitCache = {}; cloudInit(); goTeacher(); };
 A.teacherOpen = () => {
+  if (window.KG) { window.KG.require('zone').then(ok => { if (ok) A.__tEnter(); }); return; }
   const pin = LS.get('pin', null);
   modalHtml('<h2>👩‍🏫 老師入口</h2><p>' + (pin ? '請輸入 4 位數密碼' : '第一次使用，請設定 4 位數密碼') + '</p><input id="pin" class="inp" type="password" inputmode="numeric" maxlength="4" autocomplete="off">' + (pin ? '' : '<p>再輸入一次確認</p><input id="pin2" class="inp" type="password" inputmode="numeric" maxlength="4" autocomplete="off">') + '<p class="small">這個密碼只是課堂上防止學生誤入，不是高強度的安全設定。請老師第一次在教室電視設定好密碼，再給學生使用。忘記密碼可清除瀏覽器網站資料後重設（學生進度也會一起清除，請先匯出備份）。</p><div class="center"><button class="btn go" data-a="teacherPin">確定</button><button class="btn" data-a="closeModal">取消</button></div>');
 };
@@ -1188,7 +1190,7 @@ function ask(){
 }
 root.addEventListener('click',function(e){
  var b=e.target.closest('button');if(!b)return;
- if(b.id==='kgball'){if(dragMoved)return;if(!unlocked)ask();else{unlocked=false;syncUI()}return}
+ if(b.id==='kgball'){if(dragMoved)return;if(!unlocked){if(window.KG){window.KG.require('ink').then(function(ok){if(ok){unlocked=true;root.dataset.mode='draw';syncUI();place()}})}else ask()}else{unlocked=false;syncUI()}return}
  if(b.dataset.t){tool=b.dataset.t;root.dataset.mode='draw'}
  else if(b.dataset.c){color=b.dataset.c;if(tool==='er')tool='pen';root.dataset.mode='draw'}
  else if(b.dataset.s){size=+b.dataset.s;hlSize=size*3.2;erSize=size*6;if(tool==='er')tool='er'}
@@ -1213,4 +1215,5 @@ function endDrag(){if(drag){drag=null;if(dragMoved){try{localStorage.setItem(POS
 ball.addEventListener('pointerup',endDrag);ball.addEventListener('pointercancel',endDrag);
 window.__kgInkApi={state:function(){return {unlocked:unlocked,strokes:strokes.length,tool:tool}}};
 })();</script>
+
 </body></html>

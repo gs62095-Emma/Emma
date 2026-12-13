@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
-<head><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script>
+<head><script src="../kg.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>6年級 宇宙特攻隊</title>
@@ -433,7 +433,7 @@ function submitPark(){if(!P||P.finished)return;const {r,kind}=P,cls=kind==='clas
  P.message=`<h3>${score===r.items.length?'全部正確！':'再練習一次！'} ${score}/${r.items.length}，金幣 +${coins}</h3>${detail}<p>💡 ${esc(r.why)}</p>`;drawPark();
 }
 
-function teacher(){if(prompt('老師密碼（本機簡易防誤觸）')!=='5895')return;leave();const by={};Object.values(DB.profiles).forEach(p=>p.log.forEach(l=>{const k=l.sub+'｜'+l.t,v=by[k]||(by[k]={ok:0,no:0});l.ok?v.ok++:v.no++}));const rank=Object.entries(by).sort((a,b)=>b[1].no-a[1].no).slice(0,10);render(topbar('home()')+`<div class="card"><div class="big">👩‍🏫 老師端</div><p class="warn">本機所有學生彙整；每人最多保留最近2000筆作答與200筆錯題。無雲端同步，密碼非安全權限。</p><h3>最常錯排行</h3><div class="tablewrap"><table><tr><th>科目｜主題</th><th>答對</th><th>答錯</th><th>錯誤率</th></tr>${rank.map(([k,v])=>`<tr class="${v.no>v.ok?'bad':'good'}"><td>${esc(k)}</td><td>${v.ok}</td><td>${v.no}</td><td>${Math.round(v.no/(v.ok+v.no)*100)}%</td></tr>`).join('')||'<tr><td colspan="4">尚無資料</td></tr>'}</table></div><p><button class="btn b" onclick="fullscreen()">📺 全螢幕</button> <button class="btn r s" onclick="clearData()">清除本機新版資料</button></p></div>`)}
+function teacher(){if(window.KG){if(!window.KG.can('zone')){window.KG.require('zone').then(ok=>{if(ok)teacher()});return}}else if(prompt('老師密碼（本機簡易防誤觸）')!=='5895')return;leave();const by={};Object.values(DB.profiles).forEach(p=>p.log.forEach(l=>{const k=l.sub+'｜'+l.t,v=by[k]||(by[k]={ok:0,no:0});l.ok?v.ok++:v.no++}));const rank=Object.entries(by).sort((a,b)=>b[1].no-a[1].no).slice(0,10);render(topbar('home()')+`<div class="card"><div class="big">👩‍🏫 老師端</div><p class="warn">本機所有學生彙整；每人最多保留最近2000筆作答與200筆錯題。無雲端同步，密碼非安全權限。</p><h3>最常錯排行</h3><div class="tablewrap"><table><tr><th>科目｜主題</th><th>答對</th><th>答錯</th><th>錯誤率</th></tr>${rank.map(([k,v])=>`<tr class="${v.no>v.ok?'bad':'good'}"><td>${esc(k)}</td><td>${v.ok}</td><td>${v.no}</td><td>${Math.round(v.no/(v.ok+v.no)*100)}%</td></tr>`).join('')||'<tr><td colspan="4">尚無資料</td></tr>'}</table></div><p><button class="btn b" onclick="fullscreen()">📺 全螢幕</button> <button class="btn r s" onclick="clearData()">清除本機新版資料</button></p></div>`)}
 function fullscreen(){const d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen||d.webkitRequestFullScreen;try{if(!f)throw Error();const p=f.call(d);if(p&&p.catch)p.catch(()=>alert('此裝置不允許網頁全螢幕，請用瀏覽器或電視設定。'))}catch(e){alert('此裝置不支援網頁全螢幕。')}}
 function clearData(){if(!confirm('清除新版所有學生的本機資料？'))return;const old=DB;DB={last:'',profiles:{}};if(!save()){DB=old;alert('無法清除本機儲存，資料未刪除。');return}S=null;migrated=false;damaged=false;home()}
 function team(){leave();const teams=['火星隊','月球隊','地球隊','木星隊'].map(n=>({n,s:0})),pools=SUBJECTS.map(s=>pick(s,4));if(pools.some(p=>p.length!==4)){alert('題庫不足，無法公平分隊');return home()}T={teams,pools,round:0,locked:false,q:null};teamNext()}
@@ -523,7 +523,7 @@ function ask(){
 }
 root.addEventListener('click',function(e){
  var b=e.target.closest('button');if(!b)return;
- if(b.id==='kgball'){if(dragMoved)return;if(!unlocked)ask();else{unlocked=false;syncUI()}return}
+ if(b.id==='kgball'){if(dragMoved)return;if(!unlocked){if(window.KG){window.KG.require('ink').then(function(ok){if(ok){unlocked=true;root.dataset.mode='draw';syncUI();place()}})}else ask()}else{unlocked=false;syncUI()}return}
  if(b.dataset.t){tool=b.dataset.t;root.dataset.mode='draw'}
  else if(b.dataset.c){color=b.dataset.c;if(tool==='er')tool='pen';root.dataset.mode='draw'}
  else if(b.dataset.s){size=+b.dataset.s;hlSize=size*3.2;erSize=size*6;if(tool==='er')tool='er'}
@@ -548,5 +548,6 @@ function endDrag(){if(drag){drag=null;if(dragMoved){try{localStorage.setItem(POS
 ball.addEventListener('pointerup',endDrag);ball.addEventListener('pointercancel',endDrag);
 window.__kgInkApi={state:function(){return {unlocked:unlocked,strokes:strokes.length,tool:tool}}};
 })();</script>
+
 </body>
 </html>
