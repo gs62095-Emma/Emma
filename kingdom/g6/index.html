@@ -441,5 +441,112 @@ function teamNext(){if(!T)return;if(T.round>=16){const max=Math.max(...T.teams.m
 function tAns(j){if(!T||T.locked||!Number.isInteger(j)||j<0||j>3)return;T.locked=true;document.querySelectorAll('.opt').forEach(b=>b.disabled=true);const ok=j===T.q.a;if(ok)T.teams[T.round%4].s+=10;$('feedback').textContent=ok?'答對！':'正解：'+T.q.opts[T.q.a]+'。'+T.q.card;later(()=>{T.round++;teamNext()},ok?650:1600)}
 home();
 </script>
+<script id="kg-ink">(function(){
+if(window.__kgInk)return;window.__kgInk=1;
+var PW='5895',POSK='kgink:pos';
+var css=''
++'#kgi{position:fixed;z-index:2147483000;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}'
++'#kgi *{box-sizing:border-box;font-family:inherit}'
++'#kgi .ball{width:54px;height:54px;border-radius:50%;border:3px solid #ffd36a;background:radial-gradient(circle at 35% 30%,#ffe9a8,#f0a020);box-shadow:0 4px 12px rgba(0,0,0,.4);font-size:26px;line-height:1;cursor:grab;display:flex;align-items:center;justify-content:center;opacity:.78;padding:0;color:#3b2416}'
++'#kgi .ball:active{cursor:grabbing}#kgi.open .ball{opacity:1}'
++'#kgi .bar{display:none;align-items:center;gap:6px;flex-wrap:wrap;max-width:min(92vw,560px);margin-top:8px;padding:8px 10px;border-radius:18px;background:rgba(30,22,70,.94);border:3px solid #ffd36a;box-shadow:0 6px 18px rgba(0,0,0,.5)}'
++'#kgi.open .bar{display:flex}'
++'#kgi.right .bar{margin-left:auto}'
++'#kgi .bar button{min-width:46px;height:46px;border-radius:12px;border:2px solid #ffffff55;background:#4b3f9a;color:#fff;font-size:22px;line-height:1;padding:0 6px;cursor:pointer}'
++'#kgi .bar button.on{background:#ffb703;color:#2b1a00;border-color:#fff}'
++'#kgi .bar .c{width:36px;min-width:36px;height:36px;border-radius:50%;border:3px solid #fff}'
++'#kgi .bar .c.on{outline:3px solid #ffb703;outline-offset:2px}'
++'#kgi .bar .sep{width:2px;height:34px;background:#ffffff40;margin:0 2px}'
++'#kgi .bar .sz span{display:block;border-radius:50%;background:currentColor;margin:auto}'
++'#kgcv{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:2147482000;touch-action:none;pointer-events:none}'
++'#kgcv.draw{pointer-events:auto;cursor:crosshair}'
++'#kgpw{position:fixed;inset:0;z-index:2147483600;background:rgba(10,6,40,.6);display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif}'
++'#kgpw .bx{background:#fff7e0;border:4px solid #ffb703;border-radius:22px;padding:22px 26px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:90vw}'
++'#kgpw b{font-size:22px;color:#3b2416;display:block;margin-bottom:12px}'
++'#kgpw input{font-size:28px;width:190px;text-align:center;letter-spacing:8px;padding:8px;border:3px solid #c98a1b;border-radius:12px;background:#fff}'
++'#kgpw .r{margin-top:14px;display:flex;gap:12px;justify-content:center}'
++'#kgpw button{font-size:20px;padding:10px 22px;border-radius:14px;border:3px solid #c98a1b;background:#ffd36a;color:#3b2416;cursor:pointer;font-weight:700}'
++'#kgpw button.g{background:#eee;border-color:#aaa}'
++'#kgpw .e{color:#c0392b;font-weight:700;min-height:24px;margin-top:8px}'
++'@keyframes kgshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}'
++'#kgpw .bx.sh{animation:kgshake .3s}';
+var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+
+var strokes=[],redo=[],cur=null,tool='pen',color='#e63946',size=4,hlSize=22,erSize=34,unlocked=false;
+var COLORS=['#e63946','#1d3557','#2a9d8f','#f4a100','#7b2cbf','#111111','#ffffff'];
+var cv=document.createElement('canvas');cv.id='kgcv';
+var root=document.createElement('div');root.id='kgi';
+root.innerHTML='<button class="ball" id="kgball" title="書寫工具（需老師密碼）" aria-label="書寫工具">🖍️</button>'
++'<div class="bar" id="kgbar">'
++'<button data-t="pen" title="畫筆">✏️</button><button data-t="hl" title="螢光筆">🖊️</button><button data-t="er" title="橡皮擦">🧽</button>'
++'<span class="sep"></span>'
++COLORS.map(function(c){return '<button class="c" data-c="'+c+'" style="background:'+c+'" title="顏色"></button>'}).join('')
++'<span class="sep"></span>'
++'<button class="sz" data-s="3" title="細"><span style="width:6px;height:6px"></span></button><button class="sz" data-s="6" title="中"><span style="width:12px;height:12px"></span></button><button class="sz" data-s="11" title="粗"><span style="width:20px;height:20px"></span></button>'
++'<span class="sep"></span>'
++'<button data-a="undo" title="上一步">↩️</button><button data-a="redo" title="取消上一步">↪️</button><button data-a="clear" title="全部清除">🗑️</button>'
++'<button data-a="mode" id="kgmode" title="切換：書寫／操作網頁">👆</button><button data-a="close" title="收成小球">✖️</button>'
++'</div>';
+function mount(){document.body.appendChild(cv);document.body.appendChild(root);place();fit();syncUI()}
+if(document.body)mount();else document.addEventListener('DOMContentLoaded',mount);
+
+var ctx;function fit(){var d=window.devicePixelRatio||1,w=innerWidth,h=innerHeight;cv.width=Math.round(w*d);cv.height=Math.round(h*d);ctx=cv.getContext('2d');ctx.setTransform(d,0,0,d,0,0);redraw()}
+addEventListener('resize',function(){fit();place(true)});
+function paint(s){if(!s.p.length)return;ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=s.w;
+ if(s.t==='er'){ctx.globalCompositeOperation='destination-out';ctx.strokeStyle='#000'}else if(s.t==='hl'){ctx.globalAlpha=.38;ctx.strokeStyle=s.c}else ctx.strokeStyle=s.c;
+ ctx.beginPath();ctx.moveTo(s.p[0][0],s.p[0][1]);if(s.p.length===1)ctx.lineTo(s.p[0][0]+.01,s.p[0][1]);
+ for(var i=1;i<s.p.length;i++){var a=s.p[i-1],b=s.p[i];ctx.quadraticCurveTo(a[0],a[1],(a[0]+b[0])/2,(a[1]+b[1])/2)}
+ ctx.stroke();ctx.restore()}
+function redraw(){if(!ctx)return;ctx.clearRect(0,0,innerWidth,innerHeight);strokes.forEach(paint)}
+
+function pt(e){return [e.clientX,e.clientY]}
+cv.addEventListener('pointerdown',function(e){if(!unlocked||!cv.classList.contains('draw'))return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
+ var w=tool==='hl'?hlSize:tool==='er'?erSize:size;cur={t:tool,c:color,w:w,p:[pt(e)]};redo=[];strokes.push(cur);redraw();syncUI()});
+cv.addEventListener('pointermove',function(e){if(!cur)return;e.preventDefault();var ev=e.getCoalescedEvents?e.getCoalescedEvents():[e];(ev.length?ev:[e]).forEach(function(x){cur.p.push(pt(x))});redraw()});
+function up(){if(cur){cur=null;syncUI()}}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+
+function syncUI(){
+ root.querySelectorAll('[data-t]').forEach(function(b){b.classList.toggle('on',b.dataset.t===tool)});
+ root.querySelectorAll('[data-c]').forEach(function(b){b.classList.toggle('on',b.dataset.c===color)});
+ root.querySelectorAll('[data-s]').forEach(function(b){b.classList.toggle('on',+b.dataset.s===size)});
+ root.classList.toggle('open',unlocked);
+ var drawing=unlocked&&root.dataset.mode!=='touch';cv.classList.toggle('draw',drawing);
+ var m=document.getElementById('kgmode');if(m){m.textContent=drawing?'👆':'✏️';m.title=drawing?'目前：書寫中（點我改成操作網頁）':'目前：操作網頁中（點我改回書寫）'}
+}
+function ask(){
+ var ov=document.createElement('div');ov.id='kgpw';ov.innerHTML='<div class="bx"><b>🔒 請輸入老師密碼</b><input type="password" inputmode="numeric" autocomplete="off" maxlength="12"><div class="e"></div><div class="r"><button class="g" data-x="0">取消</button><button data-x="1">開啟</button></div></div>';
+ document.body.appendChild(ov);var inp=ov.querySelector('input'),er=ov.querySelector('.e'),bx=ov.querySelector('.bx');setTimeout(function(){inp.focus()},50);
+ function go(){if(inp.value.trim()===PW){ov.remove();unlocked=true;root.dataset.mode='draw';syncUI();place()}else{er.textContent='密碼不對';bx.classList.remove('sh');void bx.offsetWidth;bx.classList.add('sh');inp.value='';inp.focus()}}
+ ov.addEventListener('click',function(e){var x=e.target.dataset&&e.target.dataset.x;if(x==='1')go();else if(x==='0'||e.target===ov)ov.remove()});
+ inp.addEventListener('keydown',function(e){if(e.key==='Enter')go();else if(e.key==='Escape')ov.remove()});
+}
+root.addEventListener('click',function(e){
+ var b=e.target.closest('button');if(!b)return;
+ if(b.id==='kgball'){if(dragMoved)return;if(!unlocked)ask();else{unlocked=false;syncUI()}return}
+ if(b.dataset.t){tool=b.dataset.t;root.dataset.mode='draw'}
+ else if(b.dataset.c){color=b.dataset.c;if(tool==='er')tool='pen';root.dataset.mode='draw'}
+ else if(b.dataset.s){size=+b.dataset.s;hlSize=size*3.2;erSize=size*6;if(tool==='er')tool='er'}
+ else if(b.dataset.a==='undo'){var s=strokes.pop();if(s)redo.push(s);redraw()}
+ else if(b.dataset.a==='redo'){var r=redo.pop();if(r)strokes.push(r);redraw()}
+ else if(b.dataset.a==='clear'){if(strokes.length){redo=strokes.slice().reverse();strokes=[];redraw()}}
+ else if(b.dataset.a==='mode'){root.dataset.mode=root.dataset.mode==='touch'?'draw':'touch'}
+ else if(b.dataset.a==='close'){unlocked=false}
+ syncUI();place();
+});
+/* 拖曳小球 */
+var dragMoved=false,drag=null,pos=(function(){try{return JSON.parse(localStorage.getItem(POSK))}catch(e){return null}})();
+function place(keep){var w=root.offsetWidth||54,h=root.offsetHeight||54;var x,y;
+ if(pos&&typeof pos.x==='number'){x=pos.x;y=pos.y}else{x=innerWidth-70;y=12}
+ x=Math.max(4,Math.min(innerWidth-54-4,x));y=Math.max(4,Math.min(innerHeight-54-4,y));
+ root.style.left=x+'px';root.style.top=y+'px';root.classList.toggle('right',x>innerWidth/2);
+ if(root.classList.contains('right')){root.style.left='auto';root.style.right=Math.max(4,innerWidth-x-54)+'px'}else{root.style.right='auto'}}
+var ball=root.querySelector('#kgball');
+ball.addEventListener('pointerdown',function(e){var r=root.getBoundingClientRect();var bx=ball.getBoundingClientRect();drag={sx:e.clientX,sy:e.clientY,ox:bx.left,oy:bx.top};dragMoved=false;try{ball.setPointerCapture(e.pointerId)}catch(_){}});
+ball.addEventListener('pointermove',function(e){if(!drag)return;var dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(!dragMoved&&Math.abs(dx)+Math.abs(dy)<8)return;dragMoved=true;pos={x:drag.ox+dx,y:drag.oy+dy};place()});
+function endDrag(){if(drag){drag=null;if(dragMoved){try{localStorage.setItem(POSK,JSON.stringify(pos))}catch(e){}setTimeout(function(){dragMoved=false},60)}}}
+ball.addEventListener('pointerup',endDrag);ball.addEventListener('pointercancel',endDrag);
+window.__kgInkApi={state:function(){return {unlocked:unlocked,strokes:strokes.length,tool:tool}}};
+})();</script>
 </body>
 </html>

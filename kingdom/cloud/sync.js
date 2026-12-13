@@ -73,7 +73,7 @@
         return res.now;
       });
     }
-    up().then(function () { return down(first ? 0 : Number(ls.getItem(SINCE) || 0)); }).then(function (now) {
+    return up().then(function () { return down(first ? 0 : Number(ls.getItem(SINCE) || 0)); }).then(function (now) {
       applying = true;
       var profChanged = false, b = null;
       for (var key in pulled) {
@@ -93,6 +93,7 @@
       if (changed && was && !sessionStorage.getItem('__sync_reloaded')) { sessionStorage.setItem('__sync_reloaded', '1'); location.reload(); }
     }).catch(function () { applying = false; busy = false; sent.forEach(function (x) { dirty[x] = 1; }); });
   }
+  window.KINGDOM_SYNC_NOW = function () { return new Promise(function (r) { (function w() { if (busy) { setTimeout(w, 300); return; } Promise.resolve(sync()).then(r, r); })(); }); };
   addEventListener('online', sync);
   addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') { if (Object.keys(dirty).length) sync(); } else sync(); });
   setInterval(function () { if (Object.keys(dirty).length) sync(); }, 15000);

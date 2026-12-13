@@ -315,8 +315,23 @@ table.xt{border-collapse:collapse;font-size:1.4rem;font-weight:700}
 .btn{border:3px solid #ffd36a}
 .btn.teal{border-color:#9fe8ee}
 
+.tcard{margin:1rem 0;padding:1rem 1.2rem;background:#fff8e6;border:3px solid #e6b44c;border-radius:1.2rem;color:#3b2416}
+.tcard h3{margin:0 0 .6rem;font-size:1.3rem}
+.tcard select,.tcard input.small{font-size:1.05rem;padding:.35rem .5rem;border:2px solid #c98a1b;border-radius:.6rem;background:#fff;color:#3b2416}
+table.tm{border-collapse:collapse;font-size:1.05rem;background:#fff}
+table.tm th,table.tm td{border:1px solid #d9b46a;padding:.35rem .6rem;text-align:center;white-space:nowrap}
+table.tm th{background:#ffe9a8}table.tm td:first-child{text-align:left;font-weight:800}
+table.tm td small{margin-left:.3rem;opacity:.6}
+table.tm td.hot{background:#ff6b6b;color:#fff;font-weight:900}table.tm td.mid{background:#ffc47a;font-weight:800}
+table.tm tr.sum th{background:#ffd36a}
+.asgc{display:flex;gap:.8rem;align-items:center;justify-content:space-between;margin:.6rem 0;padding:.7rem .9rem;background:#fff;border:2px solid #e6b44c;border-radius:.9rem;color:#3b2416}
+.asgc small{opacity:.85}
+.tag-late{background:#c0392b;color:#fff;border-radius:.5rem;padding:0 .4rem;font-size:.85rem}
+.tproj table.tm{font-size:1.5rem}
+#asgchip{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:9000;background:#c0392b;color:#fff;font-weight:900;font-size:1.3rem;padding:.2rem .9rem;border-radius:1rem;box-shadow:0 3px 8px rgba(0,0,0,.4)}
+
 </style>
-<link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-512.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#5a46eb"></head>
+<link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-512.png"><meta name="theme-color" content="#150f3a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.webmanifest"></head>
 <body>
 <div id="app" aria-live="polite"></div>
 <script>/* 國語夜市（1～2 年級）— 可更新設定 */
@@ -2172,7 +2187,7 @@ function h32(s, seed) { let h = seed >>> 0; for (let i = 0; i < s.length; i++) {
 const hid = s => h32(s, 2166136261) + h32(s, 5381);
 const isHan = c => /[㐀-鿿]/.test(c);
 const uniq = a => [...new Set(a)];
-const validName = n => /^[A-Za-z][A-Za-z .'-]{0,19}( [\u3400-\u9fff]{1,6})?$/.test(String(n).trim());
+const validName = n => /^[A-Za-z][A-Za-z .'-]{0,19}$/.test(String(n).trim());
 
 /* ---------- 狀態 ---------- */
 const S = { school: LS.get('school', null), grade: LS.get('grade', null), subj: LS.get('subj', 'gy') === 'math' ? 'math' : 'gy', view: 'home', sess: null, lesson: null, shopTab: 'gacha', wr: null };
@@ -2264,7 +2279,7 @@ function gmNorm(d) {
 }
 const gmGet = k => gmNorm(LS.get('gm:' + hid(k), null) || { key: k, t: 0 });
 const bump = (o, n) => { o[DEV] = (o[DEV] || 0) + (n || 1); };
-const coinAdd = (d, n) => { n = Math.round(n); if (n > 0) bump(d.cE, n); gmNorm(d); };
+const coinAdd = (d, n) => { n = Math.round(n); if (n > 0 && !S.noCoin) bump(d.cE, n); gmNorm(d); };
 const coinSpend = (d, n) => { bump(d.cS, n); gmNorm(d); };
 function gmMerge(a, b) {
   a = gmNorm(a); b = gmNorm(b);
@@ -2483,10 +2498,11 @@ function buildQueue(d, st) {
 
 /* ---------- 遊戲流程 ---------- */
 function sessStart(st) {
+  S.asgRun = (S.asgPending && S.asgPending.stage === st.id) ? S.asgPending : null; S.asgPending = null; S.noCoin = !!(S.asgRun && S.asgRun.late);
   const b = curBook(), d = D(); if (!me()) return toast('請先輸入英文名字');
   const queue = buildQueue(d, st); if (!queue.length) return toast('目前沒有可練習的題目');
   S.sess = { st, kind: st.kind, queue, i: 0, total: queue.length, hearts: C.hearts, streak: 0, coin: 0, ok: 0, bad: 0, rt: {}, end: null, card: null, phase: 'question', q: null, ans: false, mood: 'think', timer: null, later: false, wrongs: [] };
-  S.view = 'play'; loadQ(); render();
+  S.view = 'play'; loadQ(); render(); asgBegin(S.sess);
 }
 function loadQ() {
   stopSpeech();
@@ -2544,7 +2560,7 @@ function finish(win) {
   const stars = win ? Math.max(1, Math.min(3, s.hearts)) : 0; let bonus = 0;
   if (win && st.kind !== 'review') { const first = starsOf(d, st.id) === 0; bonus = ((st.kind === 'boss' || st.kind === 'mboss') ? 60 : 20) + 10 * stars; if (!first) bonus = Math.round(bonus / 2); coinAdd(d, bonus); d.stages[st.id] = { s: Math.max(starsOf(d, st.id), stars) }; }
   else if (win) { bonus = 20 + 10 * stars; coinAdd(d, bonus); }
-  gmPut(d); s.end = { win, stars, bonus }; s.phase = 'ended'; tone(win ? SND.win : SND.lose); S.view = 'end'; render();
+  gmPut(d); asgRecord(s, win); s.end = { win, stars, bonus }; s.phase = 'ended'; tone(win ? SND.win : SND.lose); S.view = 'end'; render();
 }
 function hint() {
   const s = S.sess, q = s && s.q; if (!s || s.phase !== 'question' || s.ans || q.type !== 'choice' || q.hint || q.opts.length < 4) return; const d = D(); if (d.hint < 1) return;
@@ -2586,11 +2602,11 @@ function renderHome() {
     <div class="board"><div class="label">① 選學校</div><div class="pick">${C.schools.map(s => `<button class="pk ${S.school === s ? 'on' : ''}" data-act="school" data-v="${s}">${s}</button>`).join('')}</div>
     <div class="label">② 選年級</div><div class="pick">${C.grades.map(g => `<button class="pk ${S.grade === g ? 'on' : ''}" data-act="grade" data-v="${g}">${g === 1 ? '一' : '二'}年級${S.school ? `<small>${C.schoolVersionMap[S.school][g]}版</small>` : ''}</button>`).join('')}</div>
     <div class="label">③ 選科目</div><div class="pick"><button class="pk ${S.subj !== 'math' ? 'on' : ''}" data-act="subj" data-v="gy">📖 國語${S.school && S.grade ? `<small>${pub}版</small>` : ''}</button><button class="pk ${S.subj === 'math' ? 'on' : ''}" data-act="subj" data-v="math">🔢 數學${S.school && S.grade ? `<small>${C.mathVersionMap[S.school][S.grade]}版</small>` : ''}</button></div>
-    <div class="label">④ 我的英文名字（錯題簿和金幣都存在這裡；班上有同名的才在後面空一格加中文名字，例如 Amy 小明）</div>
-    <div class="row"><input class="name" id="nm" maxlength="27" autocomplete="off" autocapitalize="words" placeholder="例如 Amy（同名：Amy 小明）" value="${esc(me())}"><button class="btn teal sm" data-act="setname">確定</button></div>
+    <div class="label">④ 我的英文名字（錯題簿和金幣都存在這裡）</div>
+    <div class="row"><input class="name" id="nm" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="例如 Amy" value="${esc(me())}"><button class="btn teal sm" data-act="setname">確定</button></div>
     ${names.length ? `<div class="row" style="margin-top:.6rem">${names.map(n => `<button class="chip ${n === me() ? 'on' : ''}" data-act="pickname" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
     <div class="row" style="margin-top:1rem">${ZY.toggleHtml()}</div>
-    <div class="row c" style="margin-top:1.1rem"><button class="btn gold" data-act="enter" ${ok ? '' : 'disabled'}>🏮 進入夜市</button></div>
+    <div class="row c" style="margin-top:1.1rem"><button class="btn gold" data-act="enter" ${ok ? '' : 'disabled'}>🏮 進入夜市</button></div><div class="row c" style="margin-top:.6rem"><button class="btn sm" data-act="teacher">👩‍🏫 老師專區</button></div>
     <p class="note sync" style="text-align:center">${syncLabel()}</p></div></div></div></div>`;
 }
 
@@ -2599,7 +2615,7 @@ function renderMap() {
   const b = curBook(), d = D(), list = stageList(b); let cur = list.findIndex((s, i) => unlocked(b, d, i, list) && starsOf(d, s.id) === 0); if (cur < 0) cur = -1;
   const due = weakList(d).length;
   let h = `<div class="app">${topBar(d, 'home')}<div class="title"><div class="sign">${S.grade === 1 ? '一' : '二'}年級　夜市闖關地圖</div><span class="sub">${S.school}・${b.pub}版</span><span class="sp"></span>${ZY.toggleHtml(true)}</div>`;
-  h += `<div class="row" style="margin-bottom:1rem"><button class="btn teal sm" data-act="review" ${due ? '' : 'disabled'}>👹 複習魔王（${due} 題要複習）</button><button class="btn gold sm" data-act="nb">📒 我的錯題簿</button><button class="btn sm" data-act="subj" data-v="math">🔢 去玩數學</button></div><div class="stall">`;
+  h += `<div class="row" style="margin-bottom:1rem"><button class="btn teal sm" data-act="review" ${due ? '' : 'disabled'}>👹 複習魔王（${due} 題要複習）</button><button class="btn gold sm" data-act="nb">📒 我的錯題簿</button><button class="btn sm" data-act="subj" data-v="math">🔢 去玩數學</button><button class="btn sm" data-act="asginbox">📮 老師作業${pendingCount() ? '（' + pendingCount() + '）' : ''}</button></div><div class="stall">`;
   b.lessons.forEach(l => {
     const sts = list.map((s, i) => [s, i]).filter(x => x[0].kind === 'round' && x[0].n === l.n);
     h += `<div class="node"><div class="no">${lname(l)}</div><h3>${esc(l.t || '')}</h3><div style="font-size:1.5rem;font-weight:900;margin:.2rem 0">${esc(l.cl.slice(0, 6).join(' '))}${l.cl.length > 6 ? '…' : ''}</div>`;
@@ -2763,9 +2779,9 @@ function wordNext(ok) {
 function render() {
   document.body.style.overflow = '';
   let h = '';
-  if (S.view === 'home') h = renderHome(); else if (!S.school || !S.grade || !me()) { S.view = 'home'; h = renderHome(); }
+  if (S.view === 'teacher') h = renderTeacher(); else if (S.view === 'home') h = renderHome(); else if (!S.school || !S.grade || !me()) { S.view = 'home'; h = renderHome(); }
   else if (S.view === 'map') h = S.subj === 'math' ? renderMathMap() : renderMap(); else if (S.view === 'play' && S.sess) h = renderPlay(); else if (S.view === 'end' && S.sess) h = renderEnd();
-  else if (S.view === 'shop') h = renderShop(); else if (S.view === 'nb') h = S.subj === 'math' ? renderMathNb() : renderNb(); else if (S.view === 'write' && S.wr) h = renderWrite(); else { S.view = 'map'; h = S.subj === 'math' ? renderMathMap() : renderMap(); }
+  else if (S.view === 'shop') h = renderShop(); else if (S.view === 'asg') h = renderAsgBox(); else if (S.view === 'nb') h = S.subj === 'math' ? renderMathNb() : renderNb(); else if (S.view === 'write' && S.wr) h = renderWrite(); else { S.view = 'map'; h = S.subj === 'math' ? renderMathMap() : renderMap(); }
   $app.innerHTML = h; if (dirtyLS.size) { const wd = document.createElement('div'); wd.className = 'save-warning'; wd.setAttribute('role', 'alert'); wd.textContent = '⚠️ 這台電腦存檔失敗，請先不要關閉網頁'; $app.prepend(wd); } refreshSync(); if (S.view === 'write' && S.wr && !S.wr.done) bindPad();
   { const ss = S.sess, qq = ss && ss.q; if (S.view === 'play' && ss && ss.phase === 'question' && qq && qq.mode === 'listen' && !ss.ans && !qq.autoSpoken) { qq.autoSpoken = true; setTimeout(() => { if (S.view === 'play' && S.sess === ss && ss.q === qq && ss.phase === 'question') speak(qq.say); }, 350); } }
 }
@@ -2776,8 +2792,8 @@ const ACT = {
   pickname(el) { setMe(el.dataset.v); },
   zymode(el) { ZY.setMode(el.dataset.v); render(); },
   enter() { if (!(S.school && S.grade && validName(me()))) return; S.view = 'map'; gmSync(); render(); },
-  home() { clearClaw(); S.view = 'home'; S.sess = null; render(); },
-  map() { clearClaw(); S.view = 'map'; S.sess = null; S.wr = null; render(); },
+  home() { asgAbort(); clearClaw(); S.view = 'home'; S.sess = null; render(); },
+  map() { asgAbort(); clearClaw(); S.view = 'map'; S.sess = null; S.wr = null; render(); },
   back() { S.view = 'map'; render(); },
   snd(el) { LS.set('snd', !soundOn()); if (S.view === 'write') { if (el) el.textContent = soundOn() ? '🔊' : '🔇'; } else render(); },
   nb() { S.view = 'nb'; render(); },
@@ -3029,7 +3045,7 @@ function renderMathMap() {
   let cur = list.findIndex((s, i) => unlocked(null, d, i, list) && starsOf(d, s.id) === 0);
   const due = weakList(d).length;
   let h = `<div class="app">${topBar(d, 'home')}<div class="title"><div class="sign">${S.grade === 1 ? '一' : '二'}年級　數學夜市地圖</div><span class="sub">${S.school}・${mathPub()}版</span><span class="sp"></span>${ZY.toggleHtml(true)}</div>`;
-  h += `<div class="row" style="margin-bottom:1rem"><button class="btn teal sm" data-act="review" ${due ? '' : 'disabled'}>${mzy((ic('s_rush') || '⏱') + ' 限時叫賣・複習魔王')}（${due}）</button><button class="btn gold sm" data-act="nb">${mzy('📒 我的錯題簿')}</button><button class="btn sm" data-act="subj" data-v="gy">${mzy('🔁 去玩國語')}</button></div><div class="stall">`;
+  h += `<div class="row" style="margin-bottom:1rem"><button class="btn teal sm" data-act="review" ${due ? '' : 'disabled'}>${mzy((ic('s_rush') || '⏱') + ' 限時叫賣・複習魔王')}（${due}）</button><button class="btn gold sm" data-act="nb">${mzy('📒 我的錯題簿')}</button><button class="btn sm" data-act="asginbox">${mzy('📮 老師作業')}${pendingCount() ? '（' + pendingCount() + '）' : ''}</button><button class="btn sm" data-act="subj" data-v="gy">${mzy('🔁 去玩國語')}</button></div><div class="stall">`;
   units.forEach(([nm, key], i) => {
     const n = i + 1, sts = list.map((s, j) => [s, j]).filter(x => x[0].kind === 'mround' && x[0].n === n);
     h += `<div class="node"><div class="no">第${n}攤</div><h3>${mzy(esc(nm))}</h3><div style="font-size:2.4rem;margin:.1rem 0">${MICON(key)}</div>`;
@@ -3098,10 +3114,248 @@ document.addEventListener('keydown', e => {
   if (/^\d$/.test(e.key)) mPress(e.key); else if (mp[e.key] && (t === 'm_eq' || /^(Backspace|Enter)$/.test(e.key) || (e.key === 'Tab' && t === 'm_fill'))) { e.preventDefault(); if (e.key === 'Tab' && t === 'm_fill') { const m = S.sess.u.m; m.cur = (m.cur + 1) % m.vals.length; render(); } else mPress(mp[e.key]); }
 });
 
-window.__gy12 = { mStageList, mMkQ, mBuildQueue, mathBody, MG, mPress, mCur, gmPut, S, D, curBook, stageList, mkQ, buildQueue, sessStart, result, next, cardOk, advance, DOLLS, rollDoll, gmMerge, gmNorm, coinAdd, coinSpend, conTouch, weakList, CON, DEV, ACT, render, modesFor, prepBook, BK, parseErr };
+/*TEACHER*/
+/* ===== 老師專區（與 3 年級同規格：密碼、載入全班、班級錯題矩陣、派作業、一鍵投影；學生有「老師作業」信箱）=====
+   作業與完成紀錄都存成 gy12: 開頭的鍵，會跟著「長頸鹿學習王國」的雲端同步到每台裝置。 */
+const TPW = '5895';
+const T = { ok: false, sch: null, gr: 0, proj: false, form: null, tick: 0 };
+const duePassed = due => { if (!due) return false; const t = new Date(due + 'T23:59:59').getTime(); return Number.isFinite(t) && Date.now() > t; };
+function withCtx(sc, gr, sj, fn) { const o = [S.school, S.grade, S.subj]; S.school = sc; S.grade = gr; S.subj = sj; try { return fn(); } catch (e) { return null; } finally { S.school = o[0]; S.grade = o[1]; S.subj = o[2]; } }
+function stageOpts(sc, gr, sj) {
+  return withCtx(sc, gr, sj, () => {
+    if (sj === 'math') { const units = mathUnits(); return mStageList().map(s => ({ id: s.id, label: s.kind === 'mboss' ? '👹 碰碰車大魔王（第' + s.from + '～' + s.n + '單元）' : ((units[s.n - 1] || [''])[0] + '・' + PRES_NAME[s.pres]) })); }
+    return stageList(curBook()).map(s => ({ id: s.id, label: s.kind === 'boss' ? '👹 燈籠大魔王（第' + s.from + '～' + s.n + '課）' : '第' + s.n + '課・第' + s.k + '輪（' + s.chars.join('') + '）' }));
+  }) || [];
+}
+const SUBJ_NAME = { gy: '國語', math: '數學' };
+const asgAll = () => { const out = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('gy12:asg:') === 0) { try { const v = JSON.parse(localStorage.getItem(k)); if (v && v.id && !v.del && v.school && v.stage) out.push(v); } catch (e) {} } } return out.sort((a, b) => (b.t || 0) - (a.t || 0)); };
+const doneAll = () => { const out = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('gy12:asgdone:') === 0) { try { const v = JSON.parse(localStorage.getItem(k)); if (v && v.id) out.push(v); } catch (e) {} } } return out; };
+const doneKey = (id, k) => 'asgdone:' + id + '|' + hid(k);
+function myAsg() { if (!S.school || !S.grade) return []; return asgAll().filter(a => a.school === S.school && (!a.grade || a.grade === S.grade)); }
+const myDone = id => LS.get(doneKey(id, docKey()), null);
+function pendingCount() { return myAsg().filter(a => { const r = myDone(a.id); return !(r && r.win); }).length; }
+function stageLabelOf(a) { const o = stageOpts(a.school, a.grade || 1, a.subj).find(x => x.id === a.stage); return o ? o.label : a.stage; }
+
+/* --- 全班資料（來自這台裝置已同步的學生存檔）--- */
+function classDocs(sc, gr) {
+  const out = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i); if (!k || k.indexOf('gy12:gm:') !== 0) continue;
+    try { const d = JSON.parse(localStorage.getItem(k)); if (!d || typeof d.key !== 'string') continue; const p = d.key.split('|'); if (p[0] !== sc || !p[2]) continue; if (gr && +p[1] !== gr) continue; gmNorm(d); d._name = p[2]; d._gr = +p[1]; out.push(d); } catch (e) {}
+  }
+  return out.sort((a, b) => a._gr - b._gr || a._name.localeCompare(b._name));
+}
+function colOf(id) {
+  if (id[0] === 'z') return { key: id, label: id.slice(2), sub: '國語字' };
+  if (id[0] === 's' || id[0] === 'e') { const n = id.slice(2).split('|')[0]; return { key: id[0] + ':' + n, label: id[0] === 's' ? '句子拼圖' : '改錯字', sub: '第' + n + '課' }; }
+  if (id[0] === 'm') { const key = id.slice(2).split(':')[0]; return { key: 'm:' + key, label: (MG.UNITNAME && MG.UNITNAME[key]) || key, sub: '數學' }; }
+  return null;
+}
+function matrixHtml(docs) {
+  if (!docs.length) return '<p style="font-weight:800">（這台裝置上還沒有這所學校的學生資料。按「載入全班」從雲端抓取，或讓學生先登入玩一關。）</p>';
+  const tot = {}, info = {}, per = docs.map(d => { const m = {}; Object.keys(d.con).forEach(id => { const c = d.con[id]; if (!(c.w > 0)) return; const ci = colOf(id); if (!ci) return; info[ci.key] = ci; m[ci.key] = (m[ci.key] || 0) + c.w; tot[ci.key] = (tot[ci.key] || 0) + c.w; }); return m; });
+  const cols = Object.keys(tot).sort((a, b) => tot[b] - tot[a]).slice(0, 14);
+  const rows = T.proj ? '' : docs.map((d, i) => `<tr><td>${esc(d._name)}<small>${d._gr}年級</small></td><td>${d.coins || 0}</td>${cols.map(c => { const n = per[i][c] || 0; return `<td class="${n >= 3 ? 'hot' : n >= 1 ? 'mid' : ''}">${n || ''}</td>`; }).join('')}</tr>`).join('');
+  return `<div style="overflow:auto"><table class="tm"><tr><th>學生</th><th>金幣</th>${cols.map(c => `<th>${esc(info[c].label)}<br><small>${esc(info[c].sub)}</small></th>`).join('')}</tr>${rows}<tr class="sum"><th>全班錯題數（${docs.length}人）</th><th></th>${cols.map(c => `<th>${tot[c]}</th>`).join('')}</tr></table></div>${cols.length ? '' : '<p style="font-weight:800">目前還沒有錯題，全班都很棒！🎉</p>'}`;
+}
+function asgListHtml(sc) {
+  const list = asgAll().filter(a => a.school === sc), dones = doneAll();
+  if (!list.length) return '<p style="font-weight:700">這所學校目前沒有已派出的作業。</p>';
+  return list.map(a => {
+    const docs = classDocs(sc, a.grade || 0), rec = {}; dones.filter(r => r.id === a.id).forEach(r => { rec[r.k] = r; });
+    const pass = [], tried = [], none = [];
+    docs.forEach(d => { const r = rec[d.key]; if (r && r.win) pass.push(d._name + (r.late ? '(逾期)' : r.to ? '(限時)' : '')); else if (r) tried.push(d._name); else none.push(d._name); });
+    const names = T.proj ? '' : `<div class="note" style="color:var(--ink2)">✅ 通過 ${pass.length}：${esc(pass.join('、') || '—')}<br>⏳ 嘗試未通過 ${tried.length}：${esc(tried.join('、') || '—')}<br>⬜ 尚未做 ${none.length}：${esc(none.join('、') || '—')}</div>`;
+    const ov = duePassed(a.due);
+    return `<div class="asgc"><div><b>${esc(a.title)}</b>${ov ? ' <span class="tag-late">已過期</span>' : ''}<br><small>${SUBJ_NAME[a.subj]}・${a.grade ? a.grade + '年級' : '一、二年級'}・${esc(stageLabelOf(a))}　截止：${esc(a.due || '無')}　限時：${a.limit ? a.limit + '分鐘' : '不限'}</small>${T.proj ? `<div class="note">通過 ${pass.length} / ${docs.length}</div>` : names}</div>${T.proj ? '' : `<button class="btn sm" data-act="tdel" data-id="${esc(a.id)}">刪除</button>`}</div>`;
+  }).join('');
+}
+function renderTeacher() {
+  if (!T.ok) return `<div class="app"><div class="board" style="max-width:640px;margin:3rem auto;text-align:center"><div class="sign">👩‍🏫 老師專區</div><p style="font-size:1.4rem;font-weight:800">請輸入老師密碼：</p><input class="name" id="tpw" type="password" inputmode="numeric" autocomplete="off" maxlength="12"><div class="row c" style="margin-top:1rem"><button class="btn gold" data-act="tlogin">進入</button><button class="btn sm" data-act="thome">⬅ 返回</button></div></div></div>`;
+  T.sch = T.sch || S.school || C.schools[0];
+  const sync = window.KINGDOM_SYNC_URL ? '☁ 雲端同步已開啟：按「載入全班」會先抓取其他裝置的最新資料，作業也會同步給學生。' : '📱 這台沒有連雲端同步：只能看到這台裝置上的學生，作業也只會出現在這台。';
+  const docs = classDocs(T.sch, T.gr);
+  return `<div class="app${T.proj ? ' tproj' : ''}"><div class="title"><div class="sign">👩‍🏫 老師專區</div><span class="sp"></span><button class="btn sm" data-act="thome">⬅ 返回</button></div>
+  <div class="board"><div class="row"><label>學校 <select id="tsch">${C.schools.map(s => `<option ${s === T.sch ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label>年級 <select id="tgr"><option value="0" ${T.gr === 0 ? 'selected' : ''}>全部</option><option value="1" ${T.gr === 1 ? 'selected' : ''}>一年級</option><option value="2" ${T.gr === 2 ? 'selected' : ''}>二年級</option></select></label><button class="btn teal sm" data-act="tload">🔄 載入全班</button><button class="btn gold sm" data-act="tproj">${T.proj ? '結束投影' : '🖥 一鍵投影'}</button><button class="btn sm" data-act="tlogout">登出</button></div>
+  <p class="note" style="color:var(--ink2)" id="tsync">${sync}</p>
+  <div class="card tcard" id="classmatrix"><h3>📊 班級錯題矩陣（紅＝3題以上、橘＝1～2題）</h3>${matrixHtml(docs)}</div>
+  <div class="card tcard"><h3>📮 派作業</h3>${T.proj ? '<p>（投影中隱藏派作業表單）</p>' : `<div class="row" style="justify-content:flex-start"><input class="small" id="at" placeholder="作業名稱" style="min-width:150px"><select id="asj"><option value="gy">國語</option><option value="math">數學</option></select><select id="agr"><option value="1">一年級</option><option value="2">二年級</option><option value="0">一、二年級都派</option></select><select id="ast"></select><label>截止 <input class="small" id="ad" type="date"></label><label>限時(分) <input class="small" id="al" type="number" min="0" max="120" style="width:70px" value="0"></label><button class="btn sm gold" data-act="tassign">派出</button></div><p class="note" style="color:var(--ink2)">將派給：<b id="schoolTarget">${esc(T.sch)}</b>。逾期只能練習、不給金幣；限時到會自動交卷。「兩個年級都派」時，關卡以一年級為準。</p>`}</div>
+  <div class="card tcard"><h3>📋 已派出的作業（${esc(T.sch)}）</h3>${asgListHtml(T.sch)}</div></div></div>`;
+}
+function tFormSave() { const o = {}; ['at', 'asj', 'agr', 'ast', 'ad', 'al'].forEach(id => { const el = document.getElementById(id); if (el) o[id] = el.value; }); T.form = o; }
+function tFormFill() {
+  const f = T.form || {}; const el = id => document.getElementById(id); if (!el('ast')) return;
+  ['at', 'asj', 'agr', 'ad', 'al'].forEach(id => { if (el(id) && f[id] !== undefined) el(id).value = f[id]; });
+  tStageFill(); if (f.ast && el('ast') && [...el('ast').options].some(o => o.value === f.ast)) el('ast').value = f.ast;
+}
+function tStageFill() { const sj = document.getElementById('asj'), gr = document.getElementById('agr'), st = document.getElementById('ast'); if (!sj || !st) return; const g = +gr.value || 1; const cur = st.value; st.innerHTML = stageOpts(T.sch, g, sj.value).map(o => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join(''); if (cur && [...st.options].some(o => o.value === cur)) st.value = cur; else if (st.options.length) st.selectedIndex = 0; }
+function tRender() { if (S.view !== 'teacher') return; tFormSave(); render(); tFormFill(); }
+document.addEventListener('change', e => {
+  if (S.view !== 'teacher' || !T.ok) return; const id = e.target.id;
+  if (id === 'tsch') { tFormSave(); T.sch = e.target.value; render(); tFormFill(); }
+  else if (id === 'tgr') { tFormSave(); T.gr = +e.target.value; render(); tFormFill(); }
+  else if (id === 'asj' || id === 'agr') tStageFill();
+});
+$app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'tpw') ACT.tlogin(); });
+function doSyncNow() { return new Promise(res => { try { if (typeof window.KINGDOM_SYNC_NOW === 'function') window.KINGDOM_SYNC_NOW().then(res, res); else res(); } catch (e) { res(); } }); }
+Object.assign(ACT, {
+  teacher() { T.ok = false; S.view = 'teacher'; render(); },
+  tlogin() { const v = ((document.getElementById('tpw') || {}).value || '').trim(); if (v !== TPW) return toast('密碼不對'); T.ok = true; T.sch = T.sch || S.school || C.schools[0]; render(); tFormFill(); },
+  tlogout() { T.ok = false; T.proj = false; render(); },
+  thome() { T.proj = false; S.view = (S.school && S.grade && me()) ? 'map' : 'home'; render(); },
+  tproj() { tFormSave(); T.proj = !T.proj; render(); if (!T.proj) tFormFill(); },
+  async tload() { toast('正在載入全班資料…'); await doSyncNow(); if (S.view === 'teacher' && T.ok) { tRender(); toast('已載入'); } },
+  tdel(el) { const a = asgAll().find(x => x.id === el.dataset.id); if (!a) return; if (!confirm('確定刪除「' + a.title + '」？學生就看不到了。')) return; LS.set('asg:' + a.school + '|' + a.id, { id: a.id, school: a.school, del: true, t: Date.now() }); tRender(); },
+  tassign() {
+    if (!T.ok) return; const g = id => (document.getElementById(id) || {}).value;
+    const title = String(g('at') || '').trim().slice(0, 60) || '作業', subj = g('asj') === 'math' ? 'math' : 'gy', grade = +g('agr') || 0, stage = g('ast'), due = g('ad') || '', limit = Math.max(0, Math.min(120, Math.floor(+g('al') || 0)));
+    if (!stage) return toast('請先選關卡'); if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) return toast('截止日期格式不對');
+    const id = hid(T.sch + '|' + grade + '|' + subj + '|' + stage + '|' + title + '|' + due + '|' + limit);
+    if (asgAll().some(a => a.id === id)) return toast('相同設定的作業已派出；如需再派請更改名稱。');
+    const doc = { id, school: T.sch, title, subj, grade, stage, due, limit, t: Date.now() }; LS.set('asg:' + T.sch + '|' + id, doc);
+    toast('已派出給' + T.sch); tFormSave(); T.form.at = ''; tRender();
+  },
+  asginbox() { S.view = 'asg'; render(); },
+  doasg(el) {
+    const a = myAsg().find(x => x.id === el.dataset.id); if (!a) return;
+    S.subj = a.subj === 'math' ? 'math' : 'gy'; LS.set('subj', S.subj);
+    const st = stageById(curBook(), a.stage); if (!st) return toast('這個關卡找不到，請老師重派');
+    S.asgPending = { id: a.id, stage: a.stage, late: duePassed(a.due), limit: a.limit || 0 };
+    sessStart(st); if (!S.sess) S.asgPending = null;
+  },
+});
+function renderAsgBox() {
+  const d = D(), list = myAsg();
+  const items = list.length ? list.map(a => { const r = myDone(a.id), ov = duePassed(a.due);
+    return `<div class="asgc"><div><b>${esc(a.title)}</b><br><small>${SUBJ_NAME[a.subj]}・${esc(stageLabelOf(a))}　截止：${esc(a.due || '無')}　限時：${a.limit ? a.limit + '分鐘' : '不限'}</small>${r ? `<br><small>${r.win ? '✅ 已通過（答對 ' + r.ok + '/' + r.total + '）' : '⏳ 上次沒通過，再挑戰一次'}${r.late ? '・逾期' : r.to ? '・限時交卷' : ''}</small>` : ''}${ov ? '<br><small style="color:#c0392b">已過截止日：只能練習，不給金幣</small>' : ''}</div><button class="btn gold sm" data-act="doasg" data-id="${esc(a.id)}">${r && r.win ? '再練習' : '開始作業'}</button></div>`; }).join('') : '<p style="font-size:1.4rem;font-weight:800">目前沒有作業 🎈</p>';
+  return `<div class="app">${topBar(d, 'map')}<div class="title"><div class="sign">📮 老師出的作業</div><span class="sub">${esc(me())}・${S.school}${S.grade}年級</span></div><div class="board">${items}</div></div>`;
+}
+/* 作業計時小標籤 */
+function asgChip(on, endAt) { let c = document.getElementById('asgchip'); if (!on) { if (c) c.remove(); return; } if (!c) { c = document.createElement('div'); c.id = 'asgchip'; document.body.appendChild(c); } const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000)); c.textContent = '⏱ 剩 ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); }
+let asgTimer = null;
+function asgBegin(s) {
+  clearInterval(asgTimer); asgChip(false); const r = S.asgRun; if (!r || !r.limit) return;
+  const end = Date.now() + r.limit * 60000; asgChip(true, end);
+  asgTimer = setInterval(() => { if (S.sess !== s || s.phase === 'ended' || S.view === 'end' || !S.asgRun) { clearInterval(asgTimer); asgChip(false); return; } asgChip(true, end); if (Date.now() >= end) { clearInterval(asgTimer); asgChip(false); S.asgRun.to = true; toast('時間到，自動交卷'); finish(false); } }, 1000);
+}
+function asgRecord(s, win) {
+  const r = S.asgRun; clearInterval(asgTimer); asgChip(false); if (!r || !s || s.st.id !== r.stage) return;
+  const k = docKey(), key = doneKey(r.id, k), old = LS.get(key, null); S.asgRun = null; S.noCoin = false; if (old && old.win && !win) return;
+  LS.set(key, { id: r.id, k, n: me(), ok: s.ok, total: s.total, win: !!win, late: !!r.late, to: !!r.to, t: Date.now() });
+}
+
+function asgAbort() { S.asgRun = null; S.asgPending = null; S.noCoin = false; clearInterval(asgTimer); asgChip(false); }
+window.__gy12 = { T, asgAll, doneAll, classDocs, stageOpts, mStageList, mMkQ, mBuildQueue, mathBody, MG, mPress, mCur, gmPut, S, D, curBook, stageList, mkQ, buildQueue, sessStart, result, next, cardOk, advance, DOLLS, rollDoll, gmMerge, gmNorm, coinAdd, coinSpend, conTouch, weakList, CON, DEV, ACT, render, modesFor, prepBook, BK, parseErr };
 render(); cloudInit();
 
 })();
 </script>
+<script id="kg-ink">(function(){
+if(window.__kgInk)return;window.__kgInk=1;
+var PW='5895',POSK='kgink:pos';
+var css=''
++'#kgi{position:fixed;z-index:2147483000;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}'
++'#kgi *{box-sizing:border-box;font-family:inherit}'
++'#kgi .ball{width:54px;height:54px;border-radius:50%;border:3px solid #ffd36a;background:radial-gradient(circle at 35% 30%,#ffe9a8,#f0a020);box-shadow:0 4px 12px rgba(0,0,0,.4);font-size:26px;line-height:1;cursor:grab;display:flex;align-items:center;justify-content:center;opacity:.78;padding:0;color:#3b2416}'
++'#kgi .ball:active{cursor:grabbing}#kgi.open .ball{opacity:1}'
++'#kgi .bar{display:none;align-items:center;gap:6px;flex-wrap:wrap;max-width:min(92vw,560px);margin-top:8px;padding:8px 10px;border-radius:18px;background:rgba(30,22,70,.94);border:3px solid #ffd36a;box-shadow:0 6px 18px rgba(0,0,0,.5)}'
++'#kgi.open .bar{display:flex}'
++'#kgi.right .bar{margin-left:auto}'
++'#kgi .bar button{min-width:46px;height:46px;border-radius:12px;border:2px solid #ffffff55;background:#4b3f9a;color:#fff;font-size:22px;line-height:1;padding:0 6px;cursor:pointer}'
++'#kgi .bar button.on{background:#ffb703;color:#2b1a00;border-color:#fff}'
++'#kgi .bar .c{width:36px;min-width:36px;height:36px;border-radius:50%;border:3px solid #fff}'
++'#kgi .bar .c.on{outline:3px solid #ffb703;outline-offset:2px}'
++'#kgi .bar .sep{width:2px;height:34px;background:#ffffff40;margin:0 2px}'
++'#kgi .bar .sz span{display:block;border-radius:50%;background:currentColor;margin:auto}'
++'#kgcv{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:2147482000;touch-action:none;pointer-events:none}'
++'#kgcv.draw{pointer-events:auto;cursor:crosshair}'
++'#kgpw{position:fixed;inset:0;z-index:2147483600;background:rgba(10,6,40,.6);display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif}'
++'#kgpw .bx{background:#fff7e0;border:4px solid #ffb703;border-radius:22px;padding:22px 26px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:90vw}'
++'#kgpw b{font-size:22px;color:#3b2416;display:block;margin-bottom:12px}'
++'#kgpw input{font-size:28px;width:190px;text-align:center;letter-spacing:8px;padding:8px;border:3px solid #c98a1b;border-radius:12px;background:#fff}'
++'#kgpw .r{margin-top:14px;display:flex;gap:12px;justify-content:center}'
++'#kgpw button{font-size:20px;padding:10px 22px;border-radius:14px;border:3px solid #c98a1b;background:#ffd36a;color:#3b2416;cursor:pointer;font-weight:700}'
++'#kgpw button.g{background:#eee;border-color:#aaa}'
++'#kgpw .e{color:#c0392b;font-weight:700;min-height:24px;margin-top:8px}'
++'@keyframes kgshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}'
++'#kgpw .bx.sh{animation:kgshake .3s}';
+var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+
+var strokes=[],redo=[],cur=null,tool='pen',color='#e63946',size=4,hlSize=22,erSize=34,unlocked=false;
+var COLORS=['#e63946','#1d3557','#2a9d8f','#f4a100','#7b2cbf','#111111','#ffffff'];
+var cv=document.createElement('canvas');cv.id='kgcv';
+var root=document.createElement('div');root.id='kgi';
+root.innerHTML='<button class="ball" id="kgball" title="書寫工具（需老師密碼）" aria-label="書寫工具">🖍️</button>'
++'<div class="bar" id="kgbar">'
++'<button data-t="pen" title="畫筆">✏️</button><button data-t="hl" title="螢光筆">🖊️</button><button data-t="er" title="橡皮擦">🧽</button>'
++'<span class="sep"></span>'
++COLORS.map(function(c){return '<button class="c" data-c="'+c+'" style="background:'+c+'" title="顏色"></button>'}).join('')
++'<span class="sep"></span>'
++'<button class="sz" data-s="3" title="細"><span style="width:6px;height:6px"></span></button><button class="sz" data-s="6" title="中"><span style="width:12px;height:12px"></span></button><button class="sz" data-s="11" title="粗"><span style="width:20px;height:20px"></span></button>'
++'<span class="sep"></span>'
++'<button data-a="undo" title="上一步">↩️</button><button data-a="redo" title="取消上一步">↪️</button><button data-a="clear" title="全部清除">🗑️</button>'
++'<button data-a="mode" id="kgmode" title="切換：書寫／操作網頁">👆</button><button data-a="close" title="收成小球">✖️</button>'
++'</div>';
+function mount(){document.body.appendChild(cv);document.body.appendChild(root);place();fit();syncUI()}
+if(document.body)mount();else document.addEventListener('DOMContentLoaded',mount);
+
+var ctx;function fit(){var d=window.devicePixelRatio||1,w=innerWidth,h=innerHeight;cv.width=Math.round(w*d);cv.height=Math.round(h*d);ctx=cv.getContext('2d');ctx.setTransform(d,0,0,d,0,0);redraw()}
+addEventListener('resize',function(){fit();place(true)});
+function paint(s){if(!s.p.length)return;ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=s.w;
+ if(s.t==='er'){ctx.globalCompositeOperation='destination-out';ctx.strokeStyle='#000'}else if(s.t==='hl'){ctx.globalAlpha=.38;ctx.strokeStyle=s.c}else ctx.strokeStyle=s.c;
+ ctx.beginPath();ctx.moveTo(s.p[0][0],s.p[0][1]);if(s.p.length===1)ctx.lineTo(s.p[0][0]+.01,s.p[0][1]);
+ for(var i=1;i<s.p.length;i++){var a=s.p[i-1],b=s.p[i];ctx.quadraticCurveTo(a[0],a[1],(a[0]+b[0])/2,(a[1]+b[1])/2)}
+ ctx.stroke();ctx.restore()}
+function redraw(){if(!ctx)return;ctx.clearRect(0,0,innerWidth,innerHeight);strokes.forEach(paint)}
+
+function pt(e){return [e.clientX,e.clientY]}
+cv.addEventListener('pointerdown',function(e){if(!unlocked||!cv.classList.contains('draw'))return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
+ var w=tool==='hl'?hlSize:tool==='er'?erSize:size;cur={t:tool,c:color,w:w,p:[pt(e)]};redo=[];strokes.push(cur);redraw();syncUI()});
+cv.addEventListener('pointermove',function(e){if(!cur)return;e.preventDefault();var ev=e.getCoalescedEvents?e.getCoalescedEvents():[e];(ev.length?ev:[e]).forEach(function(x){cur.p.push(pt(x))});redraw()});
+function up(){if(cur){cur=null;syncUI()}}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+
+function syncUI(){
+ root.querySelectorAll('[data-t]').forEach(function(b){b.classList.toggle('on',b.dataset.t===tool)});
+ root.querySelectorAll('[data-c]').forEach(function(b){b.classList.toggle('on',b.dataset.c===color)});
+ root.querySelectorAll('[data-s]').forEach(function(b){b.classList.toggle('on',+b.dataset.s===size)});
+ root.classList.toggle('open',unlocked);
+ var drawing=unlocked&&root.dataset.mode!=='touch';cv.classList.toggle('draw',drawing);
+ var m=document.getElementById('kgmode');if(m){m.textContent=drawing?'👆':'✏️';m.title=drawing?'目前：書寫中（點我改成操作網頁）':'目前：操作網頁中（點我改回書寫）'}
+}
+function ask(){
+ var ov=document.createElement('div');ov.id='kgpw';ov.innerHTML='<div class="bx"><b>🔒 請輸入老師密碼</b><input type="password" inputmode="numeric" autocomplete="off" maxlength="12"><div class="e"></div><div class="r"><button class="g" data-x="0">取消</button><button data-x="1">開啟</button></div></div>';
+ document.body.appendChild(ov);var inp=ov.querySelector('input'),er=ov.querySelector('.e'),bx=ov.querySelector('.bx');setTimeout(function(){inp.focus()},50);
+ function go(){if(inp.value.trim()===PW){ov.remove();unlocked=true;root.dataset.mode='draw';syncUI();place()}else{er.textContent='密碼不對';bx.classList.remove('sh');void bx.offsetWidth;bx.classList.add('sh');inp.value='';inp.focus()}}
+ ov.addEventListener('click',function(e){var x=e.target.dataset&&e.target.dataset.x;if(x==='1')go();else if(x==='0'||e.target===ov)ov.remove()});
+ inp.addEventListener('keydown',function(e){if(e.key==='Enter')go();else if(e.key==='Escape')ov.remove()});
+}
+root.addEventListener('click',function(e){
+ var b=e.target.closest('button');if(!b)return;
+ if(b.id==='kgball'){if(dragMoved)return;if(!unlocked)ask();else{unlocked=false;syncUI()}return}
+ if(b.dataset.t){tool=b.dataset.t;root.dataset.mode='draw'}
+ else if(b.dataset.c){color=b.dataset.c;if(tool==='er')tool='pen';root.dataset.mode='draw'}
+ else if(b.dataset.s){size=+b.dataset.s;hlSize=size*3.2;erSize=size*6;if(tool==='er')tool='er'}
+ else if(b.dataset.a==='undo'){var s=strokes.pop();if(s)redo.push(s);redraw()}
+ else if(b.dataset.a==='redo'){var r=redo.pop();if(r)strokes.push(r);redraw()}
+ else if(b.dataset.a==='clear'){if(strokes.length){redo=strokes.slice().reverse();strokes=[];redraw()}}
+ else if(b.dataset.a==='mode'){root.dataset.mode=root.dataset.mode==='touch'?'draw':'touch'}
+ else if(b.dataset.a==='close'){unlocked=false}
+ syncUI();place();
+});
+/* 拖曳小球 */
+var dragMoved=false,drag=null,pos=(function(){try{return JSON.parse(localStorage.getItem(POSK))}catch(e){return null}})();
+function place(keep){var w=root.offsetWidth||54,h=root.offsetHeight||54;var x,y;
+ if(pos&&typeof pos.x==='number'){x=pos.x;y=pos.y}else{x=innerWidth-70;y=12}
+ x=Math.max(4,Math.min(innerWidth-54-4,x));y=Math.max(4,Math.min(innerHeight-54-4,y));
+ root.style.left=x+'px';root.style.top=y+'px';root.classList.toggle('right',x>innerWidth/2);
+ if(root.classList.contains('right')){root.style.left='auto';root.style.right=Math.max(4,innerWidth-x-54)+'px'}else{root.style.right='auto'}}
+var ball=root.querySelector('#kgball');
+ball.addEventListener('pointerdown',function(e){var r=root.getBoundingClientRect();var bx=ball.getBoundingClientRect();drag={sx:e.clientX,sy:e.clientY,ox:bx.left,oy:bx.top};dragMoved=false;try{ball.setPointerCapture(e.pointerId)}catch(_){}});
+ball.addEventListener('pointermove',function(e){if(!drag)return;var dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(!dragMoved&&Math.abs(dx)+Math.abs(dy)<8)return;dragMoved=true;pos={x:drag.ox+dx,y:drag.oy+dy};place()});
+function endDrag(){if(drag){drag=null;if(dragMoved){try{localStorage.setItem(POSK,JSON.stringify(pos))}catch(e){}setTimeout(function(){dragMoved=false},60)}}}
+ball.addEventListener('pointerup',endDrag);ball.addEventListener('pointercancel',endDrag);
+window.__kgInkApi={state:function(){return {unlocked:unlocked,strokes:strokes.length,tool:tool}}};
+})();</script>
 </body>
 </html>
