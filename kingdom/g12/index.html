@@ -2598,7 +2598,7 @@ function renderHome() {
   const b = curBook(), names = roster(), pub = S.school && S.grade ? C.schoolVersionMap[S.school][S.grade] : '';
   const ok = S.school && S.grade && validName(me());
   return `<div class="app"><div class="hero"><div class="mascot">${art('giraffe_cheer')}</div><div>
-    <div class="sign">長頸鹿夜市</div><div class="title"><div class="sub">1～2年級　國語＋數學闖關・${C.currentYear}學年度 上學期</div></div>
+    <div class="sign">1,2年級全科夜市闖關</div><div class="title"><div class="sub">1～2年級　國語＋數學闖關・${C.currentYear}學年度 上學期</div></div>
     <div class="board"><div class="label">① 選學校</div><div class="pick">${C.schools.map(s => `<button class="pk ${S.school === s ? 'on' : ''}" data-act="school" data-v="${s}">${s}</button>`).join('')}</div>
     <div class="label">② 選年級</div><div class="pick">${C.grades.map(g => `<button class="pk ${S.grade === g ? 'on' : ''}" data-act="grade" data-v="${g}">${g === 1 ? '一' : '二'}年級${S.school ? `<small>${C.schoolVersionMap[S.school][g]}版</small>` : ''}</button>`).join('')}</div>
     <div class="label">③ 選科目</div><div class="pick"><button class="pk ${S.subj !== 'math' ? 'on' : ''}" data-act="subj" data-v="gy">📖 國語${S.school && S.grade ? `<small>${pub}版</small>` : ''}</button><button class="pk ${S.subj === 'math' ? 'on' : ''}" data-act="subj" data-v="math">🔢 數學${S.school && S.grade ? `<small>${C.mathVersionMap[S.school][S.grade]}版</small>` : ''}</button></div>
