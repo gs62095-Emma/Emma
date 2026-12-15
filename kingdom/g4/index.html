@@ -540,7 +540,7 @@ function bossSignature(k){return JSON.stringify([bossKey(k),lvlsFor(k).map(l=>l.
 function bankContentSignature(k){return k==='math'?'math-generator-v1':JSON.stringify(bank(k).map(q=>JSON.stringify([q.unitId||q.u,q.u,q.tag,q.q,q.o,q.a,q.e,q.c])).sort())}
 function assignmentSignature(a){return JSON.stringify([a,Array.isArray(a.questions)?null:bankContentSignature(a.k)])}
 function runContentSignature(k){return k==='final'?JSON.stringify(Object.keys(SUBJ).map(bankContentSignature)):bankContentSignature(k)}
-function levelUnlocked(k,id){const levels=lvlsFor(k),i=levels.findIndex(l=>l.id===id);return i>=0&&levels.slice(0,i).every(l=>U.stars[k+':'+l.id]>0)}
+function levelUnlocked(k,id){const levels=lvlsFor(k),i=levels.findIndex(l=>l.id===id);return i>=0}
 function levelsComplete(k){const lv=lvlsFor(k);return lv.length>0&&lv.every(l=>U.stars[k+':'+l.id]>0)}
 function bossComplete(k){const key=bossKey(k);return !!U.done[key]&&levelsComplete(k)&&U.bossCoverage[key]===bossSignature(k)}
 function finalSignature(){return JSON.stringify(Object.keys(SUBJ).map(bossSignature))}
