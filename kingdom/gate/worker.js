@@ -37,13 +37,13 @@ function normIP(ip) {
 const clientIP = req => req.headers.get('CF-Connecting-IP') || '';
 async function cfg(env) { return (await env.KV.get('cfg:main', 'json')) || { ips: [], openUntil: 0, ttlDays: 7, epoch: 1 }; }
 const saveCfg = (env, c) => env.KV.put('cfg:main', JSON.stringify(c));
-const netAllowed = (c, ip) => Date.now() < (c.openUntil || 0) || c.ips.some(x => x.ip === normIP(ip));
+const netAllowed = (c, ip) => c.ips.some(x => x.ip === normIP(ip));
 
 async function isAdmin(env, req) { const m = /(?:^|;\s*)kg_a=([^;]+)/.exec(req.headers.get('cookie') || ''); if (!m) return false; const o = await verifyH(env, decodeURIComponent(m[1])); return !!(o && o.role === 'admin'); }
 async function bearer(env, req) { const a = req.headers.get('authorization') || ''; return a.startsWith('Bearer ') ? verifyE(env, a.slice(7)) : null; }
 async function teacherOf(env, c, tok) { if (!tok || tok.k !== 't' || tok.ep !== c.epoch) return null; const t = await env.KV.get('t:' + tok.tid, 'json'); if (!t || t.disabled) return null; return t; }
 
-async function newGrant(env, c, dev) { return signE(env, { k: 'g', dev: String(dev || '').slice(0, 40), ep: c.epoch, exp: Date.now() + (c.ttlDays || 7) * 86400000 }); }
+async function newGrant(env, c, dev) { return signE(env, { k: 'g', dev: String(dev || '').slice(0, 40), ep: c.epoch, exp: Date.now() + 365 * 86400000 }); }
 async function newTeacherTok(env, c, t, dev) { return signE(env, { k: 't', tid: t.id, name: t.name, perms: t.perms, dev: String(dev || '').slice(0, 40), ep: c.epoch, exp: Date.now() + 400 * 86400000 }); }
 
 async function rateLimit(env, key, max, secs) { const k = 'rl:' + key, n = +(await env.KV.get(k)) || 0; if (n >= max) return false; await env.KV.put(k, String(n + 1), { expirationTtl: secs }); return true; }

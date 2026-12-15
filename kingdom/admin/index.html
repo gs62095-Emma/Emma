@@ -34,24 +34,22 @@ app.innerHTML=`
 <p><input type="text" id="lb" placeholder="名稱（例如：大新國小）" value=""> <button id="addcur">＋ 把「目前這個網路」加入允許</button></p>
 <table>${S.ips.map(x=>`<tr><td>${esc(x.label)}</td><td><small>${esc(x.ip)}</small></td><td><small>${fmt(x.at)}</small></td><td><button class="r" data-rmip="${esc(x.ip)}">移除</button></td></tr>`).join('')||'<tr><td>（還沒有允許的網路——目前只有管理員能進入）</td></tr>'}</table>
 <p><small>在學校用電腦或手機開這個頁面，按「加入允許」，同一間學校的 Wi-Fi 與有線網路通常共用同一個網路代號。若學校網路代號之後改變，請再加入一次。</small></p>
-<p>臨時開放（任何網路都能用）：<input type="number" id="mins" min="1" max="1440" value="60" style="width:80px"> 分鐘 <button id="open">開放</button> ${open?`<span class="bad">開放中，到 ${fmt(S.openUntil)}</span> <button class="g" id="close">立刻關閉</button>`:''}</p></div>
+</div>
 <div class="c"><h2>👩‍🏫 老師授權</h2>
 <p><input type="text" id="tn" placeholder="老師名字" style="width:150px"> ${S.perms.map(p=>`<label><input type="checkbox" class="np" value="${p}" checked> ${PN[p]}</label>`).join(' ')} <button id="addt">＋ 新增老師並產生邀請碼</button></p>
 <table><tr><th>老師</th><th>權限</th><th>最後登入</th><th></th></tr>${S.teachers.map(t=>`<tr class="${t.disabled?'off':''}"><td><b>${esc(t.name)}</b>${t.disabled?' <span class="bad">已停用</span>':''}</td><td>${S.perms.map(p=>`<label class="tag"><input type="checkbox" data-tp="${t.id}" value="${p}" ${t.perms.includes(p)?'checked':''}> ${PN[p]}</label>`).join('')}</td><td><small>${fmt(t.last)}</small></td><td><button data-reset="${t.id}">重發邀請碼</button><button class="g" data-dis="${t.id}" data-v="${t.disabled?0:1}">${t.disabled?'恢復':'停用'}</button><button class="r" data-del="${t.id}">刪除</button></td></tr>`).join('')||'<tr><td>（還沒有老師）</td></tr>'}</table>
 <p><small>邀請碼只會顯示一次，請馬上複製給老師。停用或刪除後，該老師的下一次連線就會失效（離線中的裝置會在下次連網時失效）。</small></p></div>
 <div class="c"><h2>🔐 裝置授權</h2>
-<p>在學校網路使用過的裝置，會取得一張離線通行證，有效 <input type="number" id="ttl" min="1" max="365" value="${S.ttlDays}" style="width:70px"> 天 <button id="savettl">儲存</button></p>
+<p><small>學生只要連上已加入允許的學校網路就能隨時使用，不需要設定時間。在學校網路使用過的裝置，會取得長期有效的離線通行證（約一年，每次在學校連網都會自動續期）。</small></p>
 <p><button class="r" id="revall">撤銷所有裝置與老師的授權</button> <small>（所有裝置都要重新在學校網路驗證一次；老師的邀請碼不變）</small></p></div>
 <p><button class="g" id="out">登出管理員</button> <a href="/" style="color:#ffd36a">回到學習王國</a></p>`;
 $('#addcur').onclick=()=>act('ip/add',{current:true,label:$('#lb').value});
 document.querySelectorAll('[data-rmip]').forEach(b=>b.onclick=()=>confirm('移除這個網路？')&&act('ip/remove',{ip:b.dataset.rmip}));
-$('#open').onclick=()=>act('open',{minutes:+$('#mins').value});const c=$('#close');if(c)c.onclick=()=>act('open',{minutes:0});
 $('#addt').onclick=async()=>{const name=$('#tn').value.trim();if(!name)return alert('請輸入老師名字');const perms=[...document.querySelectorAll('.np:checked')].map(x=>x.value);try{const j=await api('teacher/add',{name,perms});showCode(name,j.code);load()}catch(e){alert(e.message)}};
 document.querySelectorAll('[data-tp]').forEach(b=>b.onchange=()=>{const id=b.dataset.tp,perms=[...document.querySelectorAll(`[data-tp="${id}"]:checked`)].map(x=>x.value);act('teacher/update',{id,perms},true)});
 document.querySelectorAll('[data-dis]').forEach(b=>b.onclick=()=>act('teacher/update',{id:b.dataset.dis,disabled:b.dataset.v==='1'}));
 document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>confirm('確定刪除這位老師？此動作無法復原。')&&act('teacher/delete',{id:b.dataset.del}));
 document.querySelectorAll('[data-reset]').forEach(b=>b.onclick=async()=>{if(!confirm('重發後舊邀請碼立刻失效，確定嗎？'))return;try{const j=await api('teacher/reset',{id:b.dataset.reset});const t=S.teachers.find(x=>x.id===b.dataset.reset);showCode(t?t.name:'', j.code)}catch(e){alert(e.message)}});
-$('#savettl').onclick=()=>act('ttl',{days:+$('#ttl').value});
 $('#revall').onclick=()=>confirm('所有裝置都需要重新驗證，確定嗎？')&&act('revokeall',{});
 $('#out').onclick=async()=>{await fetch('/api/admin/logout',{method:'POST'});login()};
 }
