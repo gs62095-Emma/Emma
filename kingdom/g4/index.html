@@ -474,9 +474,8 @@ function openMap(skipAssignmentId){
   const st=subStars(k);
   d.innerHTML='<span class="tag" style="--zone:'+s.color+'">'+s.name+'</span><small>'+s.zone+'　★'+st+'</small>';
   d.onclick=()=>openSub(k);H.appendChild(d)});
- const all=Object.keys(SUBJ).every(bossComplete);
- const b=document.createElement('button');b.type='button';b.className='hot'+(all?'':' lock');b.setAttribute('aria-disabled',String(!all));b.style.left='1000px';b.style.top='430px';
- b.innerHTML='<span class="tag" style="--zone:#d6336c">八爪魚大魔王</span><small>'+(all?'挑戰最終關！':'通關四科 Boss 後開啟')+(finalComplete()?'　✔':'')+'</small>';
+ const all=true; const b=document.createElement('button');b.type='button';b.className='hot'+(all?'':' lock');b.setAttribute('aria-disabled',String(!all));b.style.left='1000px';b.style.top='430px';
+ b.innerHTML='<span class="tag" style="--zone:#d6336c">八爪魚大魔王</span><small>'+'挑戰最終關！'+(finalComplete()?'　✔':'')+'</small>';
  b.onclick=()=>all?startQuiz({kind:'final'}):toast('先打敗四個海域的 Boss 吧！');H.appendChild(b);
  const asg=assignments(U.school).filter(a=>!own(U.asg,a.id));
  const skip=typeof skipAssignmentId==='string'?asg.findIndex(a=>a.id===skipAssignmentId):-1;const a=asg.length?asg[(skip+1)%asg.length]:null;
@@ -540,7 +539,7 @@ function bossSignature(k){return JSON.stringify([bossKey(k),lvlsFor(k).map(l=>l.
 function bankContentSignature(k){return k==='math'?'math-generator-v1':JSON.stringify(bank(k).map(q=>JSON.stringify([q.unitId||q.u,q.u,q.tag,q.q,q.o,q.a,q.e,q.c])).sort())}
 function assignmentSignature(a){return JSON.stringify([a,Array.isArray(a.questions)?null:bankContentSignature(a.k)])}
 function runContentSignature(k){return k==='final'?JSON.stringify(Object.keys(SUBJ).map(bankContentSignature)):bankContentSignature(k)}
-function levelUnlocked(k,id){const levels=lvlsFor(k),i=levels.findIndex(l=>l.id===id);return i>=0&&levels.slice(0,i).every(l=>U.stars[k+':'+l.id]>0)}
+function levelUnlocked(k,id){const levels=lvlsFor(k),i=levels.findIndex(l=>l.id===id);return i>=0}
 function levelsComplete(k){const lv=lvlsFor(k);return lv.length>0&&lv.every(l=>U.stars[k+':'+l.id]>0)}
 function bossComplete(k){const key=bossKey(k);return !!U.done[key]&&levelsComplete(k)&&U.bossCoverage[key]===bossSignature(k)}
 function finalSignature(){return JSON.stringify(Object.keys(SUBJ).map(bossSignature))}
@@ -604,7 +603,7 @@ function openSub(k){
   const d=document.createElement('button');d.type='button';d.className='parch lvl'+(open?'':' lock');d.setAttribute('aria-disabled',String(!open));d.style.opacity=open?1:.55;
   d.innerHTML='<div style="font-size:20px;font-weight:800">第 '+(i+1)+' 關</div><h3>'+esc(l.name)+'</h3><div class="stars">'+'★'.repeat(st)+'☆'.repeat(3-st)+'</div>';
   d.onclick=()=>open?(k==='math'?startKey(k,l):startQuiz({kind:'level',k,l})):toast('先通過上一關');
-  L.appendChild(d);prevOk=prevOk&&st>0});
+  L.appendChild(d)});
  const bo=document.createElement('button');bo.type='button';bo.className='parch lvl';bo.setAttribute('aria-disabled',String(!prevOk||!lv.length));bo.style.background='linear-gradient(#ffd0d8,#ff9aae)';bo.style.opacity=prevOk?1:.55;
  bo.innerHTML='<div style="font-size:20px;font-weight:800">最終關</div><h3>'+S.boss+'</h3><div class="stars">'+(bossComplete(k)?'✔ 已擊敗':'8 題挑戰')+'</div>';
  bo.onclick=()=>prevOk&&lv.length?startQuiz({kind:'boss',k}):toast('先通過所有關卡');L.appendChild(bo);
@@ -651,8 +650,8 @@ function startQuiz(cfg){
  const previousPackSnapshot=packSnapshot;packSnapshot=new Map();try{
  if(!U||!obj(cfg))return toast('請先登入');
  if(cfg.kind==='level'&&(!own(SUBJ,cfg.k)||!cfg.l||!levelUnlocked(cfg.k,cfg.l.id)))return toast('關卡不存在或尚未解鎖');
- if(cfg.kind==='boss'&&(!own(SUBJ,cfg.k)||!levelsComplete(cfg.k)))return toast('請先通過所有關卡');
- if(cfg.kind==='final'&&!Object.keys(SUBJ).every(bossComplete))return toast('請先擊敗四科 Boss');
+ if(cfg.kind==='boss'&&!own(SUBJ,cfg.k))return toast('關卡不存在');
+ 
  if(cfg.kind==='assign'){const a=cfg.a&&assignments(U.school).find(x=>x.id===cfg.a.id);if(!a){openMap();return toast('作業已取消或資料損壞，請通知老師')}cfg={...cfg,a}}
  let qs=[],subj,title,hearts=3;
  if(cfg.kind==='level'&&own(SUBJ,cfg.k)&&cfg.l){qs=qsFor(cfg.k,cfg.l,cfg.l.n||5);subj=cfg.k;title=SUBJ[cfg.k].name+'・'+cfg.l.name}

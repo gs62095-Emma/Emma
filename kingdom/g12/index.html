@@ -2463,7 +2463,7 @@ function stageList(b) { if (!b || !b.lessons || !b.lessons.length) return [];
 const stageById = (b, id) => (S.subj === 'math' ? mStageList() : stageList(b)).find(s => s.id === id);
 const curStages = () => S.subj === 'math' ? mStageList() : stageList(curBook());
 const starsOf = (d, id) => (d.stages[id] && d.stages[id].s) || 0;
-const unlocked = (b, d, idx, list) => idx === 0 || starsOf(d, (list || stageList(b))[idx - 1].id) > 0;
+const unlocked = (b, d, idx, list) => true;
 function lessonSentIds(l, kind) { const ids = []; (kind === 's' ? l.sp : l.ep).forEach((x, i) => { if (validSent(x, kind)) ids.push(kind + ':' + l.n + '|' + i); }); return ids; }
 
 function buildQueue(d, st) {

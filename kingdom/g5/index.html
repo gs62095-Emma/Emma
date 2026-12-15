@@ -588,7 +588,7 @@ function unitsFor(subj) {
 function stageId(u, t, n) { return u.uid + ':' + t + (n != null ? n : ''); }
 const starsOf = id => (S.P.stars[id] || 0);
 function unitDone(u) { return u.stages.filter(s => starsOf(stageId(u, s[0])) > 0).length; }
-function stageOpen(u, i) { if (i === 0) return true; if (S.teacher) return true; return starsOf(stageId(u, u.stages[i - 1][0])) > 0 || starsOf(stageId(u, u.stages[i][0])) > 0; }
+function stageOpen(u, i) { return true; }
 
 /* ---------- 國語單元（多音字、改錯字、成語、閱讀）---------- */
 function cnUnits() {
