@@ -17,7 +17,7 @@
         var parts = String(tok).split('.'); if (parts.length !== 2) return res(null);
         crypto.subtle.importKey('jwk', pub, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']).then(function (k) {
           return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, unb(parts[1]), new TextEncoder().encode(parts[0]));
-        }).then(function (ok) { if (!ok) return res(null); var o = JSON.parse(new TextDecoder().decode(unb(parts[0]))); res(o.exp > Date.now() ? o : null); }).catch(function () { res(null); });
+        }).then(function (ok) { if (!ok) return res(null); var o = JSON.parse(new TextDecoder().decode(unb(parts[0]))); res(o.exp > Date.now() && (!o.dev || o.dev === dev) ? o : null); }).catch(function () { res(null); });
       } catch (e) { res(null); }
     });
   }
@@ -81,7 +81,7 @@
         return Promise.all([verifyTok(get(K.grant)), verifyTok(tt)]).then(function (a) {
           var g = a[0], t = a[1];
           if (t && t.k === 't') { state.teacher = { name: t.name, perms: t.perms || [] }; watermark(); }
-          if (g || t) { unlock(); } else lock('需要啟用', '這台裝置離線使用，但授權已過期或尚未啟用。請連上學校網路按「重新檢查」，或由老師輸入邀請碼啟用。', true);
+          if (g || t) { unlock(); } else lock('請在學校網路使用', '這個網站只能在學校指定的網路使用。請連上學校 Wi-Fi 後按「重新檢查」。', false);
         });
       }).then(function () { state.ready = true; waiters.splice(0).forEach(function (f) { f(); }); checking = null; }, function () { checking = null; });
     })();
