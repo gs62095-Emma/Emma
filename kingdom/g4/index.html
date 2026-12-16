@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
-<head><script src="../kg.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script>
+<head><script src="../kg.js"></script><script src="../mathkey.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>4年級 全科海底探險島</title>
@@ -600,10 +600,10 @@ function openSub(k){
  const L=$('#levels');L.innerHTML='';
  const lv=lvlsFor(k);let prevOk=true;
  lv.forEach((l,i)=>{
-  const st=U.stars[k+':'+l.id]||0;const open=prevOk;
+  const st=U.stars[k+':'+l.id]||0;const open=true;
   const d=document.createElement('button');d.type='button';d.className='parch lvl'+(open?'':' lock');d.setAttribute('aria-disabled',String(!open));d.style.opacity=open?1:.55;
   d.innerHTML='<div style="font-size:20px;font-weight:800">第 '+(i+1)+' 關</div><h3>'+esc(l.name)+'</h3><div class="stars">'+'★'.repeat(st)+'☆'.repeat(3-st)+'</div>';
-  d.onclick=()=>open?(k==='math'?startKey(k,l):startQuiz({kind:'level',k,l})):toast('先通過上一關');
+  d.onclick=()=>{if(k==='math'&&window.MathKey&&!window.MathKey.ok(savedKey))return window.MathKey.require({grade:4,who:savedKey,onPass:()=>startQuiz({kind:'level',k,l})});startQuiz({kind:'level',k,l})};
   L.appendChild(d);prevOk=prevOk&&st>0});
  const bo=document.createElement('button');bo.type='button';bo.className='parch lvl';bo.setAttribute('aria-disabled',String(!prevOk||!lv.length));bo.style.background='linear-gradient(#ffd0d8,#ff9aae)';bo.style.opacity=prevOk?1:.55;
  bo.innerHTML='<div style="font-size:20px;font-weight:800">最終關</div><h3>'+S.boss+'</h3><div class="stars">'+(bossComplete(k)?'✔ 已擊敗':'8 題挑戰')+'</div>';

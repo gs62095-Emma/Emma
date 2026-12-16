@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-Hant"><head><script src="../kg.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>5年級 全科森林探險隊</title><meta name="claude:search" content="五年級數學、國語、社會、自然的闖關學習網站。學生選學校、輸入英文名字後，在森林地圖進入四個科目區域闖關，答題、收集金幣、扭蛋與公仔。有老師端可看全班錯題。木頭與羊皮紙的森林探險風格，主角是小長頸鹿。"><style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+<!DOCTYPE html><html lang="zh-Hant"><head><script src="../kg.js"></script><script src="../mathkey.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>5年級 全科森林探險隊</title><meta name="claude:search" content="五年級數學、國語、社會、自然的闖關學習網站。學生選學校、輸入英文名字後，在森林地圖進入四個科目區域闖關，答題、收集金幣、扭蛋與公仔。有老師端可看全班錯題。木頭與羊皮紙的森林探險風格，主角是小長頸鹿。"><style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:#3b2a18;background:#2f5d34;font-size:20px}
 body.proj{font-size:28px}
 #app{min-height:100vh;overflow:auto;background:radial-gradient(circle at 20% 10%,#7fc27a 0,#4f9a56 35%,#2f6b3a 100%)}
@@ -962,7 +962,7 @@ A.stage = d => launchStage(d.u, +d.i);
 /* ---------- 啟動各關 ---------- */
 function launchStage(uid, i) {
   stopAll();
-  const u = findUnit(uid); if (!stageOpen(u, i)) { toast('先完成前一關喔'); return goUnit(uid); } S.unit = u; S.subj = u.subj; const st = u.stages[i], t = st[0]; const sid = stageId(u, t); const back = () => goUnit(uid);
+  const u = findUnit(uid); if (!stageOpen(u, i)) { toast('先完成前一關喔'); return goUnit(uid); } if (u.subj === 'math' && u.stages[i][0] !== 'cards' && window.MathKey && !(S.teacher || window.MathKey.ok(S.school + '|' + S.cls + '|' + S.name))) return window.MathKey.require({ grade: 5, who: S.school + '|' + S.cls + '|' + S.name, onPass: () => launchStage(uid, i) }); S.unit = u; S.subj = u.subj; const st = u.stages[i], t = st[0]; const sid = stageId(u, t); const back = () => goUnit(uid);
   const next = () => { if (i + 1 < u.stages.length) launchStage(uid, i + 1); else back(); };
   const base = { subj: u.subj, title: u.name + '・' + st[1], back, stageId: sid, next: i + 1 < u.stages.length ? next : null, replay: () => launchStage(uid, i), uid };
   const sj = u.subj;

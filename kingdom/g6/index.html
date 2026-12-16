@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
-<head><script src="../kg.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script>
+<head><script src="../kg.js"></script><script src="../mathkey.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>6年級 宇宙特攻隊</title>
@@ -353,12 +353,12 @@ function totalStars(s){return Object.keys(S.stars).filter(k=>k.startsWith(s+'|')
 function map(){leave();if(!S)return home();const v=SCHOOLS[S.school];render(topbar('home()')+`<div class="card"><div class="big">🌌 星際大地圖 <span class="tag">${esc(S.school)}</span></div><div class="warn">版本為原始設定，尚未核對教材目錄；目前為跨版本、跨學期通用主題練習，非正式段考題庫。前測、模擬練習和關卡共用題庫。</div><div class="grid g4">${SUBJECTS.map(k=>`<button class="planet ${SUBJ[k].cls}" onclick="planet('${k}')"><div class="em space-planet-art">${spaceArt(spacePlanet(k))}${spaceArt(spaceCrew(k),'space-map-crew')}</div><h3>${SUBJ[k].name}</h3><div>${v[k]}版 · ${SUBJ[k].costume}</div><div class="stars">★ ${totalStars(k)}</div></button>`).join('')}</div><div class="grid g3" style="margin-top:14px"><button class="btn r" onclick="mock()">📝 100分模擬練習</button><button class="btn r" onclick="finalBoss()">${spaceArt('boss4','space-map-boss')}👾 小六總複習魔王（40題）</button><button class="btn b" onclick="bridge()">🎓 國中銜接預習卡</button><button class="btn g" onclick="piggy()">🐷 存錢筒與扭蛋</button><button class="btn g" onclick="park()">🎮 互動遊戲樂園</button><button class="btn" onclick="redo()">🔁 錯題再戰 (${S.mistakes.length})</button></div></div>`)}
 function planet(s){leave();if(!S||!SUBJECTS.includes(s))return map();const ts=topicsOf(s);let h=topbar('map()')+`<div class="card ${SUBJ[s].cls}"><div class="space-level-head"><div class="big">${SUBJ[s].em} ${SUBJ[s].name}</div><div class="space-level-art">${spaceArt(spacePlanet(s))}${spaceArt(spaceCrew(s))}</div></div><p>完整答完且正確率達80%才能解鎖下一關。</p>`;
  if(s==='社會'||s==='自然')h+=`<button class="lv" onclick="run('${s}','前測','pre')"><span class="n">前</span> 主題前測（${Math.min(15,BANK[s].length)}題）→ 交卷後補強</button>`;
- ts.forEach((t,i)=>{const lock=ts.slice(0,i).some(x=>!passed(levelKey(s,x))),n=s==='數學'?8:Math.min(8,BANK[s].filter(q=>q.topic===t).length);h+=`<button class="lv ${lock?'lock':''}" ${lock?'disabled':`onclick="run('${s}','${t}','level')"`}><span class="n">${i+1}</span><span style="flex:1">${t}（${n}題）</span><span class="stars">${stars(S.stars[levelKey(s,t)]||0)}</span></button>`});
- const lock=ts.some(t=>!passed(levelKey(s,t))),n=s==='數學'?Math.max(10,ts.length):Math.min(10,BANK[s].length);h+=`<button class="lv boss ${lock?'lock':''}" ${lock?'disabled':`onclick="run('${s}','','boss')"`}><span class="n">王</span>${spaceArt(spaceBoss(s),'space-row-art')}<span style="flex:1">${SUBJ[s].boss}（綜合 ${n} 題）</span><span class="stars">${stars(S.stars[levelKey(s,'boss')]||0)}</span></button>`;
+ ts.forEach((t,i)=>{const lock=false,n=s==='數學'?8:Math.min(8,BANK[s].filter(q=>q.topic===t).length);h+=`<button class="lv ${lock?'lock':''}" ${lock?'disabled':`onclick="run('${s}','${t}','level')"`}><span class="n">${i+1}</span><span style="flex:1">${t}（${n}題）</span><span class="stars">${stars(S.stars[levelKey(s,t)]||0)}</span></button>`});
+ const lock=false,n=s==='數學'?Math.max(10,ts.length):Math.min(10,BANK[s].length);h+=`<button class="lv boss ${lock?'lock':''}" ${lock?'disabled':`onclick="run('${s}','','boss')"`}><span class="n">王</span>${spaceArt(spaceBoss(s),'space-row-art')}<span style="flex:1">${SUBJ[s].boss}（綜合 ${n} 題）</span><span class="stars">${stars(S.stars[levelKey(s,'boss')]||0)}</span></button>`;
  if(s==='數學')h+='<button class="lv" onclick="keyGame()"><span class="n">⚡</span>打地鼠鑰匙（30秒挑戰）</button>';render(h+'</div>')}
-function run(s,t,mode){if(!S||!SUBJECTS.includes(s))return map();const ts=topicsOf(s);let qs,key=null;
- if(mode==='level'){const i=ts.indexOf(t);if(i<0||ts.slice(0,i).some(x=>!passed(levelKey(s,x))))return planet(s);qs=pick(s,8,t);key=levelKey(s,t)}
- else if(mode==='boss'){if(ts.some(x=>!passed(levelKey(s,x))))return planet(s);qs=pick(s,Math.max(10,ts.length));key=levelKey(s,'boss')}
+function run(s,t,mode){if(!S||!SUBJECTS.includes(s))return map();if(s==='數學'&&window.MathKey&&!window.MathKey.ok(DB.last))return window.MathKey.require({grade:6,who:DB.last,onPass:()=>run(s,t,mode)});const ts=topicsOf(s);let qs,key=null;
+ if(mode==='level'){const i=ts.indexOf(t);if(i<0)return planet(s);qs=pick(s,8,t);key=levelKey(s,t)}
+ else if(mode==='boss'){qs=pick(s,Math.max(10,ts.length));key=levelKey(s,'boss')}
  else if(mode==='pre'&&BANK[s])qs=pick(s,15);else return planet(s);
  begin(s,mode,qs,key,`planet('${s}')`);
 }

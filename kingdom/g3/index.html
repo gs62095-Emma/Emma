@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
-<head><script src="../kg.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script>
+<head><script src="../kg.js"></script><script src="../mathkey.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script>
 <meta charset="utf-8">
 <title>3年級全科糖果王國</title>
 <meta name="claude:search" content="三年級數學、國語、社會、自然整合的闖關學習網站。選學校、輸入英文名字後，在糖果王國大地圖挑戰四個科目王國的關卡與Boss，賺金幣、扭蛋收集小長頸鹿公仔、用錯題簿把錯的觀念吃掉。粉嫩3D黏土糖果風，也叫甜點糖果王國遊戲闖關網站。">
@@ -615,7 +615,7 @@ function kingdom(){
   const unlocked=i=>true;
   const allDone=true;
   return `<div class="screen" style="background:linear-gradient(#fff,${SUBJ[k].color}33)">${topbar(SUBJ[k].name+'　'+SUBJ[k].who,'map')}
-  <div class="kmap" style="--c:${SUBJ[k].color}">${lv.map((l,i)=>`<div class="node ${unlocked(i)?'':'lock'}" data-a="level" data-k="${k}" data-i="${i}"><div style="font-weight:900;opacity:.6">第${i+1}關</div>${IMG('char_'+k)}<div class="n">${esc(l.name)}</div><div class="st">${stars(st[i]||0)}</div>${k==='math'?'<div style="font-weight:800">🔑 需要1把</div>':''}</div>`).join('')}
+  <div class="kmap" style="--c:${SUBJ[k].color}">${lv.map((l,i)=>`<div class="node ${unlocked(i)?'':'lock'}" data-a="level" data-k="${k}" data-i="${i}"><div style="font-weight:900;opacity:.6">第${i+1}關</div>${IMG('char_'+k)}<div class="n">${esc(l.name)}</div><div class="st">${stars(st[i]||0)}</div>${k==='math'?'<div style="font-weight:800">🗝️ 先答5題</div>':''}</div>`).join('')}
   <div class="node boss ${allDone?'':'lock'}" data-a="boss" data-k="${k}">${IMG('boss_'+k)}<div class="n">Boss：${SUBJ[k].boss}</div><div class="st">${S.boss[k]?'👑 已擊敗':'⚔ 挑戰'}</div>${allDone?'':'<div style="font-weight:800">先通過全部關卡</div>'}</div></div></div>`;
 }
 
@@ -830,7 +830,7 @@ function teacher(){
 const SUBJ_LEVELS=()=>({});
 function refreshAssignmentLevels(){const k=$('#ak')?.value;if(!KEYS.includes(k)||!$('#ai'))return;$('#ai').innerHTML=G3.levels(k).map((l,i)=>`<option value="${i}">${esc(l.name)}</option>`).join('')+'<option value="boss">Boss 關</option>'}
 async function tloadClass(){if(!teacherRemoteOK())return toast('需要伺服器老師授權');const owner=view,sch=$('#tsch')?.value||'dax';owner.tsch=sch;owner.mat=[];const request=(owner.classRequest||0)+1;owner.classRequest=request;const matrix=$('#classmatrix');if(matrix)matrix.textContent='正在載入所選學校…';if(DB){try{const collection=DB.collection('students');if(typeof collection.where!=='function')throw new Error('資料庫不支援依學校查詢');const sn=await withTimeout(collection.where('school','==',sch).get());if(view!==owner||owner.tsch!==sch||owner.classRequest!==request||!teacherRemoteOK())return;owner.mat=sn.docs.map(d=>d.data()).filter(s=>obj(s)&&s.school===sch).map(s=>normalizeStudent(s,sch,String(s.name||''))).sort((a,b)=>a.name.localeCompare(b.name))}catch(e){if(view===owner&&owner.classRequest===request)toast(e?.message==='資料庫不支援依學校查詢'?e.message:'讀取失敗')}}if(view===owner&&owner.tsch===sch&&owner.classRequest===request){const tmp=document.createElement('div');tmp.innerHTML=teacher();const dst=$('#classmatrix');const src=tmp.querySelector('#classmatrix');if(dst&&src)dst.replaceWith(src)}}
-function enterLevel(k,i){if(!KEYS.includes(k)||!G3.levels(k)[i])return toast('關卡不存在');const st=S.stars[k]||{};const qs=G3.levelQs(k,i);if(!qs.length||!qs.every(validQ))return toast('目前沒有有效題目');startRun('level',k,i,qs)}
+function enterLevel(k,i){if(!KEYS.includes(k)||!G3.levels(k)[i])return toast('關卡不存在');if(k==='math'&&window.MathKey&&!window.MathKey.ok(SK))return window.MathKey.require({grade:3,who:SK,onPass:()=>enterLevel(k,i)});const st=S.stars[k]||{};const qs=G3.levelQs(k,i);if(!qs.length||!qs.every(validQ))return toast('目前沒有有效題目');startRun('level',k,i,qs)}
 function startFinalBoss(){if(!KEYS.every(k=>S.boss[k]))return toast('先擊敗四個王國的 Boss，再來挑戰！');const groups=KEYS.map(k=>G3.shuffle(G3.bossQs(k)).slice(0,3));if(groups.some(g=>g.length!==3))return toast('四科題庫不足，未開始挑戰');const qs=G3.shuffle(groups.flat());startRun('boss','math',0,qs,{final:true})}
 function startAssignment(x){
  if(x&&x.curriculum!==undefined&&x.curriculum!==3)return toast('作業課程版本不同，請老師重新派送');
@@ -867,7 +867,7 @@ document.addEventListener('click',async e=>{
   if(a==='kingdom'){go('kingdom',{k:t.dataset.k});return}
   if(a==='final'){startFinalBoss();return}
   if(a==='level'){enterLevel(t.dataset.k,+t.dataset.i);return}
-  if(a==='boss'){const k=t.dataset.k;const lv=G3.levels(k);const st=S.stars[k]||{};startRun('boss',k,0,G3.bossQs(k));return}
+  if(a==='boss'){const k=t.dataset.k;if(k==='math'&&window.MathKey&&!window.MathKey.ok(SK))return window.MathKey.require({grade:3,who:SK,onPass:()=>{startRun('boss',k,0,G3.bossQs(k))}});const lv=G3.levels(k);const st=S.stars[k]||{};startRun('boss',k,0,G3.bossQs(k));return}
   if(a==='retry'){const r=view.r;if(r.kind==='boss'){if(r.final)startFinalBoss();else startRun('boss',r.k,0,G3.bossQs(r.k))}else if(r.kind==='wrong'){go('wrong')}else if(r.kind==='asg'){startAssignment(r.assignment)}else enterLevel(r.k,r.i);return}
   if(a==='quit'){if(run?.kind==='asg'&&!run.practiceOnly){if(window.confirm('離開會交出目前作業，不能重考。確定離開？')){if(!expire(run))finish(false,'quit')}return}if(run?.kind==='wrong'||run?.kind==='asg'||run?.final)go('map');else go('kingdom',{k:run.k});return}
   if(a==='pick'){const q=run.qs[run.pos],n=+t.dataset.n;answer(n===q.ans,n);return}

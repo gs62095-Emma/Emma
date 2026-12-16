@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant-TW">
-<head><script src="../kg.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script>
+<head><script src="../kg.js"></script><script src="../mathkey.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
@@ -2498,6 +2498,7 @@ function buildQueue(d, st) {
 
 /* ---------- 遊戲流程 ---------- */
 function sessStart(st) {
+  if (S.subj === 'math' && window.MathKey && !window.MathKey.ok(docKey())) return window.MathKey.require({ grade: +S.grade || 1, who: docKey(), onPass: () => sessStart(st) });
   S.asgRun = (S.asgPending && S.asgPending.stage === st.id) ? S.asgPending : null; S.asgPending = null; S.noCoin = !!(S.asgRun && S.asgRun.late);
   const b = curBook(), d = D(); if (!me()) return toast('請先輸入英文名字');
   const queue = buildQueue(d, st); if (!queue.length) return toast('目前沒有可練習的題目');
