@@ -1,6 +1,6 @@
 /* 算數鑰匙：進入「數學」闖關前，先答 5 題算數（全對才給鑰匙，答錯換新題）。
    window.MathKey.ok(who) / require({grade, who, onPass})
-   - 同一位學生過關後，到切換學生/重新整理前不用再答
+   - 同一位學生在同一年級過關一次後，永久記在這台裝置（localStorage），之後不用再答
    - 老師（KG.can('zone')）免答 */
 (function () {
   'use strict';
@@ -42,7 +42,12 @@
   }
 
   function isTeacher() { try { return !!(window.KG && window.KG.can && window.KG.can('zone')); } catch (e) { return false; } }
-  function ok(who) { return isTeacher() || (who != null && passedWho === String(who)); }
+  var PK = 'kg:mkpass';
+  function gradeKey() { var m = /\/g(\d+)(?:\/|$)/.exec(location.pathname); return m ? m[1] : '0'; }
+  function pk(who) { return gradeKey() + '|' + String(who); }
+  function loadP() { try { return JSON.parse(localStorage.getItem(PK) || '{}') || {}; } catch (e) { return {}; } }
+  function saveP(who) { try { var o = loadP(); o[pk(who)] = 1; localStorage.setItem(PK, JSON.stringify(o)); } catch (e) {} }
+  function ok(who) { return isTeacher() || (who != null && (passedWho === String(who) || !!loadP()[pk(who)])); }
 
   var CSS = '#mkov{position:fixed;inset:0;z-index:2147483000;background:rgba(20,12,50,.72);display:flex;align-items:center;justify-content:center;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif}' +
     '#mkov .bx{background:#fff8e6;border:5px solid #ffb400;border-radius:26px;padding:20px 26px;width:min(94vw,520px);max-height:96vh;overflow:auto;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.45);color:#3a2410}' +
@@ -85,7 +90,7 @@
       } else { msg = '再算一次，這題換新的！'; typed = ''; cur = make(o.grade || 3); draw(); }
     }
     function win() {
-      busy = true; passedWho = who != null ? String(who) : null;
+      busy = true; passedWho = who != null ? String(who) : null; if (who != null) saveP(who);
       ov.innerHTML = '<div class="bx"><div class="key">🗝️</div><h2>拿到鑰匙了！</h2><div class="sub">5 題全部答對！</div></div>';
       setTimeout(function () { close(); try { onPass(); } catch (e) { console.error(e); } }, 900);
     }
