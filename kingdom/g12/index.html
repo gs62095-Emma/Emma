@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant-TW">
-<head><script src="../kg.js"></script><script src="../mathkey.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script>
+<head><script src="../kg.js"></script><script src="../mathkey.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script><script src="../kart.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
@@ -2688,7 +2688,7 @@ function renderEnd() {
   <div class="bossbox" style="margin:.5rem 0"><div class="boss ${e.win && boss ? 'dead' : ''}">${boss ? art('boss', 'bimg') : art(e.win ? 'giraffe_cheer' : 'giraffe_sad')}</div></div>
   ${e.win ? `<div class="bigstars">${sc(e.stars)}</div>` : ''}<p class="sub" style="color:var(--ink2)">答對 ${s.ok} 題・答錯 ${s.bad} 題・${coinIc()} 本次拿到 ${s.coin + (e.bonus || 0)} 枚${e.bonus ? `（過關獎勵 ${e.bonus}）` : ''}</p>
   ${wrongs.length ? `<p class="note" style="color:var(--ink2)">答錯的：${wrongs.map(x => esc(nm(x))).join('、')}（已放進錯題簿，之後會再考你）</p>` : ''}${s.later ? '<p class="note" style="color:var(--ink2)">關卡快結束了，有些觀念留到複習魔王再考。</p>' : ''}
-  <div class="row c" style="margin-top:1rem">${e.win && nx && s.kind !== 'review' ? `<button class="btn gold" data-act="play" data-id="${nx.id}">下一關 ▶</button>` : ''}<button class="btn teal" data-act="again">${e.win ? '再玩一次' : '再挑戰'}</button><button class="btn" data-act="map">回地圖</button><button class="btn ghost" style="color:var(--ink);border-color:var(--ink2)" data-act="shop">去商店</button></div></div></div>`;
+  <div class="row c" style="margin-top:1rem">${e.win && nx && s.kind !== 'review' ? `<button class="btn gold" data-act="play" data-id="${nx.id}">下一關 ▶</button>` : ''}${e.win && s.kind !== 'review' ? (s.kartDone ? `<button class="btn ghost" disabled>🏎️ 卡丁車已玩（+${s.kartDone} 枚）</button>` : `<button class="btn" data-act="kart">🏎️ 玩 1 分鐘卡丁車賺金幣</button>`) : ''}<button class="btn teal" data-act="again">${e.win ? '再玩一次' : '再挑戰'}</button><button class="btn" data-act="map">回地圖</button><button class="btn ghost" style="color:var(--ink);border-color:var(--ink2)" data-act="shop">去商店</button></div></div></div>`;
 }
 
 /* ---------- 商店 ---------- */
@@ -2807,6 +2807,7 @@ const ACT = {
   play(el) { const b = curBook(), st = stageById(b, el.dataset.id); if (st) { S.lastStage = st; sessStart(st); } },
   review() { const st = { id: 'review', kind: 'review' }; S.lastStage = st; sessStart(st); },
   again() { if (S.lastStage) sessStart(S.lastStage); },
+  kart() { const sx = S.sess; if (!sx || sx.kartDone || !window.GKart) return; const gk = docKey(); GKart.play((bonus, eaten, quit) => { if (quit || docKey() !== gk) { render(); return; } const d = D(); if (bonus > 0) { coinAdd(d, bonus); gmPut(d); } sx.kartDone = bonus; sx.coin = (sx.coin || 0) + bonus; render(); }); },
   quit() { try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} clearTimeout(S.sess && S.sess.timer); S.sess = null; S.view = 'map'; render(); },
   ans(el) { const s = S.sess; if (!s || s.ans || s.phase !== 'question') return; if (s.q.mathq && !mCur()) return; const i = +el.dataset.i; if (!Number.isInteger(i) || i < 0 || i >= s.q.opts.length || (s.gone || []).includes(i)) return; s.pick = i; result(i === s.q.ans); },
   next, cardok: cardOk, hint,
