@@ -938,7 +938,7 @@ function needs(stage){
   return ids.slice(0,5).map(d => [d, 1 + Math.floor(rnd()*5)]);
 }
 const dolls = () => store.get('dolls', {have:{}, badge:{}, draws:0});
-const cls = () => Object.assign({roster:[], total:0, stage:1, cab:{}, spare:{}, bags:0, used:{}, theme:'space', goal:500, pin:'0000', log:[]}, store.get('class', {}));
+const cls = () => { const c = Object.assign({roster:[], total:0, stage:1, cab:{}, spare:{}, bags:0, used:{}, theme:'space', goal:500, pin:'5895', log:[]}, store.get('class', {})); if (c.pin === '0000') c.pin = '5895'; return c; };
 const saveCls = c => store.set('class', c);
 const SAVE_FAIL = '❌ 儲存失敗（裝置空間不足或瀏覽器禁止儲存），這次沒有完成。';
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
