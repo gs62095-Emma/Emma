@@ -1,0 +1,1 @@
+{"name": "英檢小書單字冒險", "short_name": "單字冒險", "start_url": "./index.html", "display": "standalone", "background_color": "#1e3a8a", "theme_color": "#1e3a8a", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}]}
