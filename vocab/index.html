@@ -300,7 +300,7 @@ function readOpen(code){
   let v = 0; for (const ch of c) { const i = ABC32.indexOf(ch); if (i < 0) return null; v = v * 32 + i; }
   const m = Math.floor(v / 4096); return m <= ALL_OPEN && v % 4096 === chk(m) ? m : null;
 }
-{ const h = location.hash.match(/^#open=(\w+)$/); if (h) { const m = readOpen(h[1]); if (m !== null) store.set('open', m); } }
+{ const h = location.hash.match(/^#open=(\w+)$/); if (h) { const m = readOpen(h[1]); if (m !== null) { store.set('open', m); try { history.replaceState(null, '', location.pathname + location.search); } catch(e){} } } }
 const zoneDone = L => ZONES[L].filter(id => stars(id) >= 2).length;
 const art = (k, cls, fallback) => ART[k] ? `<img class="${cls}" src="${ART[k]}" alt="">` : `<span class="${cls} emoji">${fallback}</span>`;
 function sparkles(){ return `<div class="dust" aria-hidden="true">${Array.from({length:18}, (_, i) => `<i style="left:${(i*53)%100}%;top:${(i*37)%100}%;animation-delay:-${(i*.7)%6}s"></i>`).join('')}</div>`; }
@@ -350,7 +350,7 @@ function fly(el, then){
   document.body.appendChild(f);
   requestAnimationFrame(() => requestAnimationFrame(() => f.style.transform = `translate(${innerWidth/2 - r.left - r.width/2}px,${innerHeight/2 - r.top - r.height/2}px) scale(1.8) rotateY(-25deg)`));
   setTimeout(() => { f.innerHTML = art('open', 'openimg', '📖'); f.classList.add('opened'); }, 420);
-  setTimeout(() => { f.remove(); then(); }, 850);
+  setTimeout(() => { f.remove(); if (app.contains(el)) then(); }, 850);
 }
 // 老師專區：勾選開放哪些書
 function openPanel(){
@@ -383,7 +383,8 @@ function zoneAsk(Z){
   if (!Z.queue.length) return zoneEnd(Z);
   const q = Z.queue[0], w = q.w;
   // 魔王這題要花幾秒：隨機；重考的字多給 2 秒
-  const boss = (q.k === 'spell' ? 3 + w.length * .9 + Math.random() * 5 : q.k === 'hear' ? 3.5 + Math.random() * 5 : 2.5 + Math.random() * 5) + q.tries * 2;
+  if (!q.base) q.base = q.k === 'spell' ? 3 + w.length * .9 + Math.random() * 5 : q.k === 'hear' ? 3.5 + Math.random() * 5 : 2.5 + Math.random() * 5;
+  const boss = q.base + q.tries * 2;
   let opts = [], picked = null, typed = [], over = false;
   if (q.k !== 'spell') opts = shuffle([w, ...shuffle(Z.all.filter(x => x !== w && Z.zh[x] !== Z.zh[w])).slice(0, 3)]);
   let letters = w.split(''); if (q.k === 'spell') { for (let i = 0; i < 9 && letters.join('') === w; i++) letters = shuffle(letters); }
@@ -420,8 +421,8 @@ function zoneAsk(Z){
   };
   $('ring').onclick = () => {
     if (over) return;
+    if ((Date.now() - t0) / 1000 >= boss) { light('lboss'); return end(false, '魔王比較快！'); }
     light('lme');
-    if ((Date.now() - t0) / 1000 >= boss) return end(false, '魔王比較快！');
     end(answer().toLowerCase() === w.toLowerCase(), '答錯了，這題算魔王贏。');
   };
   every(() => {
