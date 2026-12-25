@@ -170,6 +170,23 @@ input{font:inherit;padding:8px;border:2px solid #94a3b8;border-radius:10px;margi
 .library .coin{color:#3b2400}
 .library .book em{font-size:11px;max-width:92%;letter-spacing:-.2px;word-break:keep-all}.library .book em.long{font-size:9.5px}
 .library .sign{font-size:25px}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
+.chips .choice.on{background:#fbbf24;color:#3b1d00;font-weight:800}
+.login input{display:block;margin:0 auto;width:80%;max-width:300px;font-size:22px;padding:10px;border-radius:12px;border:2px solid #c99a3b;text-align:center}
+.lmsg{min-height:1.4em;color:#fecaca;font-weight:700}
+.face{width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid #c99a3b;flex:none;background:#fff}
+.face.big{width:64px;height:64px}
+.noface{display:inline-flex;align-items:center;justify-content:center;background:#7c3aed;color:#fff;font-weight:800;font-size:20px}
+.mebar{display:flex;align-items:center;justify-content:center;gap:12px;margin:8px 0}
+.board{color:#111}ol.rank{list-style:none;padding:0;margin:8px 0}
+ol.rank li{display:flex;align-items:center;gap:10px;padding:6px 8px;border-bottom:1px solid #e5e7eb;text-align:left}
+ol.rank li span:not(.face){flex:1;font-weight:700}ol.rank .rk{width:2.2em;text-align:center;font-size:18px}
+ol.rank li.me{background:#fef3c7;border-radius:10px}
+.roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin:8px 0}
+.roster>div{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;word-break:break-word}
+.roster .x{position:absolute;top:-2px;right:2px;border:0;border-radius:50%;width:26px;height:26px;background:#ef4444;color:#fff;cursor:pointer}
+#tclasses textarea{width:100%;font-size:16px}#tclasses label.choice{display:inline-block;cursor:pointer}
 .walker span{display:none!important}
 .ic{width:76px;height:76px;object-fit:contain;display:block;margin:0 auto 6px;-webkit-user-drag:none}
 .ic.s{width:30px;height:30px;display:inline-block;vertical-align:middle;margin:0 6px 2px 0}.ic.m{width:56px;height:56px;margin:0 auto 2px}
@@ -228,6 +245,7 @@ function gain(n){ S.combo++; const v = S.combo >= 3 ? n*2 : n; S.pts += v; retur
 function lose(n, why){ const v = Math.min(n, S.pts); S.pts -= v; S.combo = 0; if (why) S.log.push(`${why} −${v} 分`); return v; }
 function finish(title, detail, bestKey, score, lowerIsBetter, again){
   stop();
+  if (bestKey === 'best_fill' && !S.skipped && score !== null) queue({page:BOOK, fill:score});
   const bonus = [];
   if (!S.skipped) {
     if (store.get('first', '') !== today()) { store.set('first', today()); S.pts += 200; bonus.push('今天第一次練習 +200 分'); }
@@ -253,6 +271,7 @@ function finish(title, detail, bestKey, score, lowerIsBetter, again){
     <button class="big" id="gachaBtn">${ic("dollbtn","s")}抽扭蛋娃娃（${d.draws}）</button>
     <button class="big" id="home">回本頁關卡</button></div>`;
   $('home').onclick = bookScreen;
+  later(syncNow, 300);
   $('gachaBtn').onclick = () => dollScreen();
   miniGate(() => {});
   if (again) $('again').onclick = again;
@@ -290,17 +309,8 @@ const bookWords = id => Object.keys(BOOKS[id].zh);
 const ZONES = IDS.reduce((z, id) => { const L = bookWords(id)[0][0].toUpperCase(); (z[L] = z[L] || []).push(id); return z; }, {});
 const ALL_OPEN = (1 << IDS.length) - 1;
 const A_OPEN = ZONES.A.reduce((m, id) => m | 1 << IDS.indexOf(id), 0);
-const openMask = () => store.get('open', A_OPEN);
+const openMask = () => { if (SES) { const m = clData(SES.cls).open; return m == null ? A_OPEN : m; } return store.get('open', A_OPEN); };
 const isOpen = id => !!(openMask() & 1 << IDS.indexOf(id)) || store.get('test', false);
-const ABC32 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const chk = m => (((m + 977) * 2654435761) >>> 9) & 4095;
-function openCode(mask){ let v = mask * 4096 + chk(mask), s = ''; for (let i = 0; i < 5; i++) { s = ABC32[v % 32] + s; v = Math.floor(v / 32); } return s; }
-function readOpen(code){
-  const c = String(code).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length !== 5) return null;
-  let v = 0; for (const ch of c) { const i = ABC32.indexOf(ch); if (i < 0) return null; v = v * 32 + i; }
-  const m = Math.floor(v / 4096); return m <= ALL_OPEN && v % 4096 === chk(m) ? m : null;
-}
-{ const h = location.hash.match(/^#open=(\w+)$/); if (h) { const m = readOpen(h[1]); if (m !== null) { store.set('open', m); try { history.replaceState(null, '', location.pathname + location.search); } catch(e){} } } }
 const zoneDone = L => ZONES[L].filter(id => stars(id) >= 2).length;
 const art = (k, cls, fallback) => ART[k] ? `<img class="${cls}" src="${ART[k]}" alt="">` : `<span class="${cls} emoji">${fallback}</span>`;
 function sparkles(){ return `<div class="dust" aria-hidden="true">${Array.from({length:18}, (_, i) => `<i style="left:${(i*53)%100}%;top:${(i*37)%100}%;animation-delay:-${(i*.7)%6}s"></i>`).join('')}</div>`; }
@@ -310,33 +320,34 @@ function bookHTML(id){
     <b>p.${id}</b><span class="st">${starText(n)}</span><em class="${Math.max(w[0].length, w[w.length-1].length) > 10 ? 'long' : ''}">${w[0]}<br>～ ${w[w.length-1]}</em><small>${w.length} 個單字</small><small>${ok ? `完成 ${done}/5 關` : '🔒 老師尚未開放'}</small></button>`;
 }
 function hub(){
+  if (CLOUD && !SES) return loginScreen();
   stop();
   if (store.get('seen', false) && !store.get('moved', false)) store.set('seen_3-4', true);
   store.set('moved', true);
   const me = store.get('nick', ''), d = dolls(), total = IDS.reduce((s, id) => s + stars(id), 0), badges = store.get('badge', {});
   app.innerHTML = `<div class="library" ${ART.bg ? `style="background-image:linear-gradient(rgba(12,8,40,.35),rgba(12,8,40,.55)),url(${ART.bg})"` : ''}>${sparkles()}
     <div class="libtop">${art('candle', 'candle', '🕯️')}<h1>英檢小書<br><small>魔法學院圖書館</small></h1>${art('candle', 'candle', '🕯️')}</div>
-    <input id="nick" placeholder="輸入暱稱（和老師名單一樣）" maxlength="10" value="${esc(me)}">
+    ${SES ? `<div class="mebar">${face(clData(SES.cls).roster, SES.name, 'face big')}<b>${esc(SES.cls)}<br>${esc(SES.name)}</b><button class="choice" id="switch">換人</button></div><button class="big" id="rankbtn">🏆 排行榜</button>`
+      : `<input id="nick" placeholder="輸入暱稱（和老師名單一樣）" maxlength="10" value="${esc(me)}">`}
     <div class="hall"><div class="wizard">${art('wiz1', 'w1', '🦒')}${art('wiz2', 'w2', '🪄')}</div></div>
     <p class="coin">🪙 ${coins()} 金幣　⭐ ${total} / ${IDS.length * 3}</p>
     ${Object.entries(ZONES).map(([L, ids]) => { const k = zoneDone(L), ready = k === ids.length || store.get('test', false); return `<section class="zone">
       <h2 class="sign" ${ART.sign ? `style="background-image:url(${ART.sign})"` : ''}>Alphabet ${L}${badges[L] ? ' 🏅' : ''}</h2>
       <div class="shelfroom">${ids.map(bookHTML).join('')}</div>
       <button class="bossdoor" id="boss_${L}" ${ready && left('zone' + L) > 0 ? '' : 'disabled'}>${art(ready ? 'lamp1' : 'lamp0', 'lampi', ready ? '💡' : '🔒')}<span><b>${L} 大魔王挑戰</b><small>${ready ? `今日剩 ${Math.max(0, left('zone' + L))} 次` : `${ids.length} 本都拿到 ★★ 才能挑戰（${k}/${ids.length}）`}</small></span></button></section>`; }).join('')}
-    <p class="openrow"><input id="ocode" placeholder="老師給的開放碼" maxlength="7" autocapitalize="characters"><button class="choice" id="obtn">開書</button></p>
     <div class="menu">
       <button id="dollbtn">${ic('dollbtn')}我的扭蛋櫥窗<small>可抽 ${d.draws} 次</small></button>
       <button id="sendbtn">${ic('sendbtn')}送到教室<small>金幣傳給班級存錢筒</small></button>
       <button id="bankbtn">${ic('bankbtn')}班級存錢筒<small>長頸鹿來拿金幣</small></button>
     </div>
     <button class="choice" id="teach">👩‍🏫 老師專區</button></div>`;
-  $('nick').oninput = e => store.set('nick', e.target.value.trim());
+  if ($('nick')) $('nick').oninput = e => store.set('nick', e.target.value.trim());
+  if (SES) { $('switch').onclick = async () => { await syncNow(); loginScreen(); }; $('rankbtn').onclick = studentBoard; syncNow(); }
   IDS.forEach(id => $('b_' + id).onclick = e => {
     if (!isOpen(id)) return alert('這本書老師還沒開放喔！');
     fly(e.currentTarget, () => { setBook(id); bookScreen(); window.scrollTo(0, 0); });
   });
   Object.keys(ZONES).forEach(L => $('boss_' + L).onclick = () => { usePlay('zone' + L); zoneBoss(L); });
-  $('obtn').onclick = () => { const m = readOpen($('ocode').value); if (m === null) return alert('開放碼不對，請再看一次。'); store.set('open', m); hub(); alert('書本開放狀態已更新！'); };
   $('dollbtn').onclick = () => boing('dollbtn', () => dollScreen());
   $('sendbtn').onclick = () => boing('sendbtn', () => sendScreen());
   $('bankbtn').onclick = () => boing('bankbtn', () => openBank(hub));
@@ -352,22 +363,6 @@ function fly(el, then){
   setTimeout(() => { f.innerHTML = art('open', 'openimg', '📖'); f.classList.add('opened'); }, 420);
   setTimeout(() => { f.remove(); if (app.contains(el)) then(); }, 850);
 }
-// 老師專區：勾選開放哪些書
-function openPanel(){
-  const h = $('home'); if (!h) return;
-  const box = document.createElement('div'); box.id = 'openpanel';
-  const draw = () => {
-    const m = openMask();
-    box.innerHTML = `<h3>開放書本</h3>
-      ${Object.entries(ZONES).map(([L, ids]) => `<p><button class="choice" data-zone="${L}">${ids.every(id => m & 1 << IDS.indexOf(id)) ? '關閉' : '開放'}整個 ${L} 區</button></p>
-        <p>${ids.map(id => `<label class="tag"><input type="checkbox" data-b="${id}" ${m & 1 << IDS.indexOf(id) ? 'checked' : ''}> p.${id}</label>`).join(' ')}</p>`).join('')}
-      <p>學生的開放碼：<b class="code">${openCode(m)}</b></p><p><small>學生在大廳輸入這 5 碼就會更新。改了勾選，碼也會跟著換。</small></p>`;
-    box.querySelectorAll('[data-b]').forEach(c => c.onchange = () => { store.set('open', openMask() ^ 1 << IDS.indexOf(c.dataset.b)); draw(); });
-    box.querySelectorAll('[data-zone]').forEach(b => b.onclick = () => { const bits = ZONES[b.dataset.zone].reduce((x, id) => x | 1 << IDS.indexOf(id), 0), cur = openMask(); store.set('open', (cur & bits) === bits ? cur & ~bits : cur | bits); draw(); });
-  };
-  draw(); h.parentNode.insertBefore(box, h);
-}
-
 // ===== 字母大魔王：長頸鹿魔法師比快 =====
 const KIND = {pick:'看中文，選英文', hear:'聽英文，選中文', spell:'看中文，排出英文'};
 function zoneBoss(L){
@@ -375,7 +370,7 @@ function zoneBoss(L){
   const kinds = window.speechSynthesis ? ['pick','hear','spell'] : ['pick','pick','spell'];
   const pool = shuffle(all), used = new Set(), queue = [];
   kinds.forEach(k => { pool.filter(w => !used.has(w) && (k !== 'spell' || /^[A-Za-z]{3,}$/.test(w))).slice(0, 5).forEach(w => { used.add(w); queue.push({k, w, tries:0}); }); });
-  const Z = {L, zh, all, total:queue.length, queue:shuffle(queue), ok:0, lost:0};
+  const Z = {L, t0:Date.now(), zh, all, total:queue.length, queue:shuffle(queue), ok:0, lost:0};
   newRound(); zoneAsk(Z);
 }
 function zoneAsk(Z){
@@ -433,6 +428,7 @@ function zoneAsk(Z){
   window.scrollTo(0, 0);
 }
 function zoneEnd(Z){
+  if (!S.skipped) queue({zone:Z.L, boss:(Date.now() - Z.t0) / 1000});
   const badges = store.get('badge', {}), firstTime = !badges[Z.L];
   if (firstTime) { badges[Z.L] = 1; store.set('badge', badges); S.pts += 1000; }
   finish(`🏆 打敗 ${Z.L} 大魔王！`, `<p>${Z.total} 題全部過關，被魔王搶先或答錯 ${Z.lost} 次</p>${firstTime ? `<p class="big-msg">🏅 獲得「Alphabet ${Z.L}」徽章，加 1000 分！</p>` : ''}`, null, null);
@@ -938,8 +934,9 @@ function needs(stage){
   return ids.slice(0,5).map(d => [d, 1 + Math.floor(rnd()*5)]);
 }
 const dolls = () => store.get('dolls', {have:{}, badge:{}, draws:0});
-const cls = () => { const c = Object.assign({roster:[], total:0, stage:1, cab:{}, spare:{}, bags:0, used:{}, theme:'space', goal:500, pin:'5895', log:[]}, store.get('class', {})); if (c.pin === '0000') c.pin = '5895'; return c; };
-const saveCls = c => store.set('class', c);
+const cls = () => { const c = Object.assign({roster:[], total:0, stage:1, cab:{}, spare:{}, bags:0, used:{}, theme:'space', goal:500, pin:'5895', log:[]}, store.get(clsKey(), {})); if (c.pin === '0000') c.pin = '5895'; return c; };
+const saveCls = c => store.set(clsKey(), c);
+function clsKey(){ const id = TCLS || (SES && SES.cls); return id ? 'class_' + id : 'class'; }
 const SAVE_FAIL = '❌ 儲存失敗（裝置空間不足或瀏覽器禁止儲存），這次沒有完成。';
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 function student(c, name){ let s = c.roster.find(x => same(x.n, name)); if (!s) { s = {n:name.trim(), pending:0}; c.roster.push(s); } return s; }
@@ -990,16 +987,12 @@ function receive(c, name, item){
   return true;
 }
 
-// ----- 雲端（選用：老師自己部署的 Google Apps Script）-----
-const syncUrl = () => store.get('sync', '');
+// ----- 雲端：學生送到老師、老師收取 -----
+const syncUrl = () => CLOUD && (SES || TT) ? 'cloud' : '';
 async function cloud(body){
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
-  try {
-    const r = await fetch(syncUrl(), body ? {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify(body), signal:ctl.signal} : {signal:ctl.signal});
-    const j = await r.json(); if (!j.ok) throw new Error(j.error || 'server'); return j;
-  } finally { clearTimeout(t); }
+  if (!body) return call('tinbox', {t:TT, cls:TCLS});
+  return call('tack', {t:TT, ids:body.ids});
 }
-
 // ----- 學生端：送出金幣／娃娃 -----
 function send(kind, val){
   const name = store.get('nick', '');
@@ -1011,7 +1004,7 @@ function send(kind, val){
 async function upload(code){
   const box = store.get('outbox', []), it = box.find(x => x.code === code);
   if (!it) return false;
-  try { await cloud({action:'send', id:it.code, name:it.name, kind:it.kind, value:it.val}); const latest = store.get('outbox', []), cur = latest.find(x => x.code === code); if (cur) { cur.sent = true; store.set('outbox', latest); } return true; }
+  try { await call('send', {...who(), id:it.code, kind:it.kind, value:it.val}); const latest = store.get('outbox', []), cur = latest.find(x => x.code === code); if (cur) { cur.sent = true; store.set('outbox', latest); } return true; }
   catch(e){ return false; }
 }
 function sendScreen(msg = ''){
@@ -1066,16 +1059,19 @@ function dollScreen(msg = ''){
 }
 
 // ----- 老師專區 -----
-function teacherGate(){
+function pinGate(msg = ''){
   stop();
-  app.innerHTML = `<div class="card center"><h1>👩‍🏫 老師專區</h1><p>輸入 4 位數通行碼</p><input id="pin" type="tel" maxlength="4"><button class="big" id="ok">進入</button><button class="big" id="home">回大廳</button></div>`;
+  app.innerHTML = `<div class="card center"><h1>👩‍🏫 老師專區</h1><p>${msg}</p><p>輸入 4 位數離線通行碼</p><input id="pin" type="tel" maxlength="4"><button class="big" id="ok">進入</button><button class="big" id="home">回大廳</button></div>`;
   $('home').onclick = hub;
   $('ok').onclick = () => { if ($('pin').value === cls().pin) teacher(); else $('pin').value = ''; };
 }
 function teacher(msg = ''){
   stop();
+  if (TT) syncRoster();
   const c = cls(), nd = needs(c.stage);
   app.innerHTML = `<div class="card"><h1>👩‍🏫 老師專區</h1><p class="big-msg">${msg}</p>
+    <div id="tclasses"></div>
+    <h2>${TT && TCLS ? esc(TCLS) + ' 的' : ''}金幣與存錢筒</h2>
     <h3>1. 輸入學生的領取碼</h3>
     <p><input id="cn" placeholder="學生暱稱（要和學生輸入的一樣）" list="names"><datalist id="names">${c.roster.map(s => `<option value="${esc(s.n)}">`).join('')}</datalist>
     <input id="cc" placeholder="領取碼 9 碼" autocapitalize="characters"><button class="choice" id="redeem">收下</button></p>
@@ -1084,20 +1080,17 @@ function teacher(msg = ''){
     <p>${nd.map(([i, q]) => `<span class="tag ${(c.cab[i]||0) >= q ? 'got' : ''}">${DOLLS[i][0]} ${DOLLS[i][1]} ${c.cab[i] || 0}/${q}</span>`).join('')}</p>
     <p>備用箱：${DOLLS.map((t, i) => c.spare[i] ? `${t[0]}×${c.spare[i]} ` : '').join('') || '空的'}　待存獎金：${c.bags*100} 金幣</p>
     <button class="big" id="bank">${ic('bankbtn','s')}打開班級存錢筒</button>
-    <h3>3. 班級設定</h3>
-    <p>學生名單：${c.roster.map((s, i) => `<span class="tag">${esc(s.n)}（待存 ${s.pending}） <b data-del="${i}">✕</b></span>`).join('') || '尚未加入'}</p>
-    <p><input id="nn" placeholder="新增學生，多位用逗號分開"><button class="choice" id="add">加入</button></p>
-    <p>存錢筒升級目標 <input id="goal" type="number" value="${c.goal}" style="width:90px">　通行碼 <input id="npin" maxlength="4" value="${esc(c.pin)}" style="width:80px"></p>
-    <p>雲端網址（選用）<input id="url" style="width:100%" value="${esc(syncUrl())}" placeholder="https://script.google.com/..."></p>
-    <p>雲端老師密碼（選用，只填在教室電視）<input id="tkey" type="password" value="${esc(store.get('tkey', ''))}"></p>
+    <h3>3. 存錢筒設定</h3>
+    <p>${c.roster.map(s => `<span class="tag">${esc(s.n)}（待存 ${s.pending}）</span>`).join('') || '尚未有學生'}</p>
+    <p>存錢筒升級目標 <input id="goal" type="number" value="${c.goal}" style="width:90px">　離線通行碼 <input id="npin" maxlength="4" value="${esc(c.pin)}" style="width:80px"></p>
     <button class="choice" id="save">儲存設定</button>
     <h3>4. 測試工具</h3>
     <label><input type="checkbox" id="test" ${store.get('test', false) ? 'checked' : ''}> 顯示「跳過」等測試按鈕（給學生用之前請取消）</label>
     <p>${Object.entries(GAMES).map(([k, g]) => `<button class="choice" data-mini="${k}">${ic(k,'s')}${g[1]}</button>`).join('')}</p>
     <p><small>最近紀錄：${c.log.slice(-8).reverse().map(esc).join('｜') || '無'}</small></p>
     <button class="big" id="home">回大廳</button></div>`;
-  openPanel();
-  $('home').onclick = hub;
+  if (TT) classPanel();
+  $('home').onclick = () => { TT = null; TCLS = null; hub(); };
   $('bank').onclick = () => openBank(() => teacher());
   $('redeem').onclick = () => {
     const name = $('cn').value.trim(), it = name && readCode(name, $('cc').value);
@@ -1115,13 +1108,7 @@ function teacher(msg = ''){
       if (g === gen) teacher(`✅ 收到 ${n} 筆` + (bad ? `，另有 ${bad} 筆暱稱或領取碼無法辨識（仍保留在雲端）` : ''));
     } catch(e){ if (g === gen) teacher(e.message === 'key' ? '❌ 雲端老師密碼不對。金幣已收下，但雲端紀錄還沒標成已領取。' : '❌ 連不上雲端，請檢查網路和網址。'); }
   };
-  $('add').onclick = () => { const x = cls(); $('nn').value.split(/[,，、\n]/).map(s => s.trim()).filter(Boolean).forEach(n => student(x, n)); saveCls(x); teacher(); };
-  app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const x = cls(), s = x.roster[+b.dataset.del]; ask(`移除 ${s.n}？待存的 ${s.pending} 金幣會一起刪掉。`, () => { x.roster.splice(+b.dataset.del, 1); saveCls(x); teacher(); }); });
-  $('save').onclick = () => {
-    const x = cls(); x.goal = Math.max(10, +$('goal').value || 500); if (/^\d{4}$/.test($('npin').value)) x.pin = $('npin').value; saveCls(x);
-    const u = $('url').value.trim(); if (u && !/^https:\/\//.test(u)) return teacher('雲端網址要用 https:// 開頭');
-    store.set('sync', u); store.set('tkey', $('tkey').value.trim()); teacher('已儲存');
-  };
+  $('save').onclick = () => { const x = cls(); x.goal = Math.max(10, +$('goal').value || 500); if (/^\d{4}$/.test($('npin').value)) x.pin = $('npin').value; saveCls(x); teacher('已儲存'); };
   $('test').onchange = e => { store.set('test', e.target.checked); };
   app.querySelectorAll('[data-mini]').forEach(b => b.onclick = () => openMini(b.dataset.mini, () => teacher()));
 }
@@ -1156,8 +1143,6 @@ function openBank(back){
   stop(); app.innerHTML = '';
   document.body.appendChild(f);
 }
-const hs = location.hash.match(/^#sync=(.+)$/);
-if (hs) { const u = decodeURIComponent(hs[1]); if (/^https:\/\/script\.google\.com\//.test(u)) store.set('sync', u); }
 
 // ----- 頁面內的提示視窗（網址版的瀏覽器提示會被擋掉） -----
 function ask(msg, yes){
@@ -1172,6 +1157,287 @@ function ask(msg, yes){
 }
 window.alert = m => ask(m);
 
+// ===== 雲端班級：學生登入、同步、排行榜 =====
+const API_URL = 'https://vocab-sync.gs62095.workers.dev';
+const api0 = store.get.bind(store), api1 = store.set.bind(store);
+const API = api0('api', API_URL), CLOUD = API !== 'off';
+let SES = null, TCLS = null, TT = null;
+// 個人資料依「班級＋名字」分開存，同一台平板換人玩不會混在一起
+const DEVICE = /^(api$|open$|class|sync$|tkey$|test$|cl_)/;
+const ukey = () => 'u:' + SES.cls + ':' + SES.name.toLowerCase() + ':';
+store.get = (k, d) => api0(SES && !DEVICE.test(k) ? ukey() + k : k, d);
+store.set = (k, v) => {
+  if (!SES || DEVICE.test(k)) return api1(k, v);
+  const ok = api1(ukey() + k, v); api1('cl_t:' + ukey(), Date.now()); return ok;
+};
+const tokens = () => api0('cl_tok', {});
+const setToken = (cls, t) => { const x = tokens(); if (t) x[cls] = t; else delete x[cls]; api1('cl_tok', x); };
+const clData = cls => api0('cl_data_' + cls, {open:null, roster:[]});
+async function call(a, body = {}){
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
+  let j;
+  try { const r = await fetch(API, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({a, ...body}), signal:ctl.signal}); j = await r.json(); }
+  catch(e){ throw new Error('net'); } finally { clearTimeout(t); }
+  if (!j.ok) throw new Error(j.error || 'server');
+  return j;
+}
+const who = () => ({cls:SES.cls, name:SES.name, token:tokens()[SES.cls]});
+const ERR = {net:'連不上網路，請檢查後再試一次。', code:'班級通關碼不對，請問老師。', name:'名單裡找不到這個名字，請檢查拼字，或請老師把你加進名單。', locked:'試太多次了，請一小時後再試。', pass:'密碼不對。', server:'雲端暫時有問題，請稍後再試。', teacher:'老師登入過期了，請重新登入。', short:'至少要 4 個字。', exists:'老師密碼已經設定過了。'};
+const say = e => ERR[e.message] || ERR.server;
+const face = (roster, n, cls = 'face') => { const s = roster.find(x => x.n.toLowerCase() === n.toLowerCase()); return s && s.photo ? `<img class="${cls}" src="${s.photo}" alt="">` : `<span class="${cls} noface">${esc(n[0] || '?').toUpperCase()}</span>`; };
+
+// ----- 進入畫面：選班級、打名字（每台裝置第一次再加班級通關碼） -----
+function loginScreen(msg = ''){
+  stop(); SES = null; TCLS = null; TT = null;
+  try { sessionStorage.removeItem('vr_ses'); } catch(e){}
+  const list = api0('cl_list', []), last = api0('cl_last', '');
+  let pick = list.includes(last) ? last : '';
+  app.innerHTML = `<div class="library login" ${ART.bg ? `style="background-image:linear-gradient(rgba(12,8,40,.45),rgba(12,8,40,.65)),url(${ART.bg})"` : ''}>${sparkles()}
+    <h1>英檢小書<br><small>魔法學院圖書館</small></h1>
+    <h3>1. 選班級</h3><div id="clist" class="chips"></div>
+    <h3>2. 輸入你的英文名字</h3><input id="lname" placeholder="例如 Amy" maxlength="20" autocomplete="off" autocapitalize="words">
+    <div id="codebox"><h3>3. 班級通關碼（這台第一次才要）</h3><input id="lcode" maxlength="12" autocomplete="off" autocapitalize="characters"></div>
+    <p id="lmsg" class="lmsg">${msg}</p>
+    <button class="big" id="enter">進入圖書館 ▶</button>
+    <button class="choice" id="teach">👩‍🏫 老師專區</button></div>`;
+  const need = () => { $('codebox').style.display = pick && !tokens()[pick] ? '' : 'none'; };
+  const chips = l => {
+    $('clist').innerHTML = l.length ? l.map(c => `<button class="choice ${c === pick ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('') : '<p>老師還沒有建立班級</p>';
+    app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { pick = b.dataset.c; chips(l); });
+    need();
+  };
+  chips(list);
+  const g = gen;
+  call('classes').then(j => { if (g !== gen) return; api1('cl_list', j.classes); if (pick && !j.classes.includes(pick)) pick = ''; chips(j.classes); }).catch(e => { if (g === gen && !list.length) $('lmsg').textContent = say(e); });
+  $('teach').onclick = teacherGate;
+  $('enter').onclick = async () => {
+    const name = $('lname').value.trim().replace(/\s+/g, ' ');
+    if (!pick) return $('lmsg').textContent = '請先選班級。';
+    if (!name) return $('lmsg').textContent = '請輸入你的名字。';
+    $('enter').disabled = true; $('lmsg').textContent = '進入中…';
+    const g = gen, cls = pick;
+    try {
+      let tok = tokens()[cls];
+      if (!tok) { tok = (await call('join', {cls, code:$('lcode').value})).token; setToken(cls, tok); }
+      const j = await call('login', {cls, name, token:tok});
+      if (g !== gen) return;
+      api1('cl_data_' + cls, {open:j.open, roster:j.roster});
+      enterAs(cls, j.name, j);
+    } catch(e){
+      if (g !== gen) return;
+      // 沒網路：這台裝置以前登入過的同學可以離線使用
+      if (e.message === 'net') { const s = clData(cls).roster.find(x => x.n.toLowerCase() === name.toLowerCase()); if (s && tokens()[cls]) return enterAs(cls, s.n, null); }
+      if (e.message === 'code') setToken(cls, null);
+      $('enter').disabled = false; $('lmsg').textContent = say(e); need();
+    }
+  };
+  $('lname').onkeydown = e => { if (e.key === 'Enter') $('enter').click(); };
+}
+function userKeys(){
+  const p = 'vr_' + ukey(), out = [];
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(p)) out.push(k); } } catch(e){}
+  return out;
+}
+function enterAs(cls, name, server){
+  SES = {cls, name};
+  try { sessionStorage.setItem('vr_ses', JSON.stringify(SES)); } catch(e){}
+  api1('cl_last', cls);
+  if (server) {
+    // 換裝置也能接著玩：雲端比較新就用雲端的進度
+    const mine = api0('cl_t:' + ukey(), 0), pulled = api0('cl_pulled:' + ukey(), false);
+    if (server.state && (!pulled || server.stateT > mine)) {
+      try { userKeys().forEach(k => localStorage.removeItem(k)); } catch(e){}
+      store.mem = {};
+      Object.entries(server.state).forEach(([k, v]) => api1(ukey() + k, v));
+      api1('cl_t:' + ukey(), server.stateT);
+    }
+    api1('cl_pulled:' + ukey(), true);
+  }
+  store.mem = {};
+  api1(ukey() + 'nick', name);
+  hub(); window.scrollTo(0, 0); syncNow();
+}
+
+// ----- 成績上傳：先放進裝置的待傳清單，有網路就送 -----
+const evid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function queue(e){ if (!SES) return; const q = api0('cl_q', []); q.push({cls:SES.cls, name:SES.name, e:{id:evid(), at:Date.now(), ...e}}); api1('cl_q', q.slice(-500)); }
+function collect(){
+  if (!SES) return;
+  const pts = store.get('pts', 0), done = store.get('rep_pts', 0);
+  if (pts > done) { queue({pts:pts - done}); store.set('rep_pts', pts); }
+  const rep = store.get('rep_stars', {}); let changed = false;
+  IDS.forEach(id => { const n = stars(id); if (n > (rep[id] || 0)) { queue({page:id, stars:n}); rep[id] = n; changed = true; } });
+  if (changed) store.set('rep_stars', rep);
+}
+let syncing = false;
+async function syncNow(){
+  if (!CLOUD || !SES || syncing) return;
+  syncing = true;
+  try {
+    collect();
+    const me = SES, q = api0('cl_q', []), mine = q.filter(x => x.cls === me.cls && x.name === me.name).slice(0, 40);
+    const body = {...who(), events:mine.map(x => x.e)};
+    const t = api0('cl_t:' + ukey(), 0);
+    if (api0('cl_pulled:' + ukey(), false) && t > api0('cl_sent:' + ukey(), 0)) {
+      body.state = {}; const p = 'vr_' + ukey();
+      userKeys().forEach(k => { try { body.state[k.slice(p.length)] = JSON.parse(localStorage.getItem(k)); } catch(e){} });
+      body.stateT = t;
+    }
+    const sentKey = 'cl_sent:' + ukey();
+    const j = await call('sync', body);
+    const ids = new Set(mine.map(x => x.e.id));
+    api1('cl_q', api0('cl_q', []).filter(x => !ids.has(x.e.id)));
+    if (body.stateT) api1(sentKey, body.stateT);
+    const d = clData(me.cls);
+    if (d.open !== j.open) { d.open = j.open; api1('cl_data_' + me.cls, d); if (app.querySelector('.library:not(.fight):not(.login) .zone')) hub(); }
+  } catch(e){
+    if (e.message === 'code' || e.message === 'name') { if (e.message === 'code') setToken(SES.cls, null); if (app.querySelector('.library .zone')) loginScreen(say(e)); }
+  } finally { syncing = false; }
+}
+if (CLOUD) { setInterval(syncNow, 25000); document.addEventListener('visibilitychange', () => syncNow()); }
+
+// ----- 排行榜：全班都列，分「本週」和「累積」 -----
+const BOARD = [['coins','🪙 金幣'],['stars','⭐ 星星'],['boss','⚡ 大魔王速度'],['fill','📖 填空閱讀']];
+function boardHTML(rows, V, roster){
+  const val = r => V.kind === 'boss' ? r.boss[V.zone] : V.kind === 'fill' ? r.fill[V.page] : r[V.kind];
+  const low = V.kind === 'boss' || V.kind === 'fill';
+  const has = r => val(r) != null && (low || val(r) > 0);
+  const list = rows.slice().sort((a, b) => (has(b) - has(a)) || (has(a) ? (low ? val(a) - val(b) : val(b) - val(a)) : 0) || a.n.localeCompare(b.n));
+  let rank = 0, prev = null;
+  return list.map((r, i) => {
+    if (has(r) && val(r) !== prev) { rank = i + 1; prev = val(r); }
+    return `<li class="${SES && r.n === SES.name ? 'me' : ''}"><b class="rk">${has(r) ? (['🥇','🥈','🥉'][rank-1] || rank) : '－'}</b>${face(roster, r.n)}<span>${esc(r.n)}</span><b>${has(r) ? (low ? val(r).toFixed(1) + ' 秒' : val(r)) : '還沒有'}</b></li>`;
+  }).join('') || '<li>還沒有學生名單</li>';
+}
+function boardScreen(back, load, title, roster){
+  stop();
+  const V = {when:'week', kind:'coins', zone:'A', page:IDS[0]}; let data = null, msg = '讀取中…';
+  const draw = () => {
+    app.innerHTML = `<div class="card center board"><button class="choice" id="bback">◀ 返回</button><h1>🏆 ${esc(title)} 排行榜</h1>
+      <div class="chips">${[['week','本週'],['all','累積']].map(x => `<button class="choice ${V.when === x[0] ? 'on' : ''}" data-when="${x[0]}">${x[1]}</button>`).join('')}</div>
+      <div class="chips">${BOARD.map(x => `<button class="choice ${V.kind === x[0] ? 'on' : ''}" data-kind="${x[0]}">${x[1]}</button>`).join('')}</div>
+      ${V.kind === 'boss' ? `<div class="chips">${Object.keys(ZONES).map(z => `<button class="choice ${V.zone === z ? 'on' : ''}" data-zn="${z}">${z} 大魔王</button>`).join('')}</div>` : ''}
+      ${V.kind === 'fill' ? `<p>頁數 <select id="bpage">${IDS.map(id => `<option ${V.page === id ? 'selected' : ''} value="${id}">p.${id}</option>`).join('')}</select></p>` : ''}
+      ${V.when === 'week' ? '<p><small>每週一重新排名</small></p>' : ''}
+      ${data ? `<ol class="rank">${boardHTML(data[V.when], V, roster)}</ol>` : `<p>${msg}</p>`}</div>`;
+    $('bback').onclick = back;
+    app.querySelectorAll('[data-when]').forEach(b => b.onclick = () => { V.when = b.dataset.when; draw(); });
+    app.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { V.kind = b.dataset.kind; draw(); });
+    app.querySelectorAll('[data-zn]').forEach(b => b.onclick = () => { V.zone = b.dataset.zn; draw(); });
+    if ($('bpage')) $('bpage').onchange = e => { V.page = e.target.value; draw(); };
+  };
+  draw(); window.scrollTo(0, 0);
+  const g = gen;
+  load().then(j => { if (g === gen) { data = j; draw(); } }).catch(e => { if (g === gen) { msg = say(e); draw(); } });
+}
+const studentBoard = () => boardScreen(hub, async () => { while (syncing) await new Promise(r => setTimeout(r, 100)); await syncNow(); return call('board', who()); }, SES.cls, clData(SES.cls).roster);
+
+// ----- 老師：班級、名單、照片、開放書本 -----
+let TDATA = null;
+function teacherGate(){
+  stop(); SES = null;
+  try { sessionStorage.removeItem('vr_ses'); } catch(e){}
+  if (!CLOUD) return pinGate();
+  if (TT) return teacher();
+  const shell = inner => { app.innerHTML = `<div class="card center"><h1>👩‍🏫 老師專區</h1>${inner}<p id="tmsg"></p><button class="big" id="home">返回</button></div>`; $('home').onclick = hub; };
+  shell('<p>連線中…</p>'); const g = gen;
+  call('status').then(s => {
+    if (g !== gen) return;
+    shell(s.setup ? '<p>老師密碼</p><input id="tp" type="password" autocomplete="off"><button class="big" id="ok">進入</button>'
+      : '<p><b>第一次使用：請老師自己設定密碼</b><br><small>至少 4 個字，建議 6 個字以上。請不要讓學生知道。</small></p><input id="tp" type="password" placeholder="新密碼" autocomplete="new-password"><input id="tp2" type="password" placeholder="再輸入一次" autocomplete="new-password"><button class="big" id="ok">設定</button>');
+    $('ok').onclick = async () => {
+      if (!s.setup && $('tp').value !== $('tp2').value) return $('tmsg').textContent = '兩次不一樣。';
+      $('ok').disabled = true;
+      try { TT = (await call(s.setup ? 'tlogin' : 'setup', {pass:$('tp').value})).t; if (g === gen) await reload(); }
+      catch(e){ if (g === gen) { $('ok').disabled = false; $('tmsg').textContent = say(e); } }
+    };
+  }).catch(() => { if (g === gen) pinGate('目前沒有網路，只能用離線通行碼開啟存錢筒和金幣功能。'); });
+}
+async function reload(msg = ''){
+  const g = gen;
+  try {
+    const j = await call('tget', {t:TT}); if (g !== gen) return;
+    TDATA = j.classes;
+    if (!TDATA.some(c => c.id === TCLS)) TCLS = TDATA[0] ? TDATA[0].id : null;
+    api1('cl_list', TDATA.map(c => c.id));
+    TDATA.forEach(c => api1('cl_data_' + c.id, {open:c.open, roster:c.students}));
+    teacher(msg);
+  } catch(e){ if (g === gen) { if (e.message === 'teacher') { TT = null; teacherGate(); } else alert(say(e)); } }
+}
+// 存錢筒和展示櫃每班分開；名字跟著雲端名單走
+function syncRoster(){
+  const c = TDATA && TDATA.find(x => x.id === TCLS); if (!c) return;
+  const x = cls(), names = c.students.map(s => s.n);
+  x.roster = x.roster.filter(s => s.pending > 0 || names.some(n => same(n, s.n)));
+  names.forEach(n => student(x, n)); saveCls(x);
+}
+const act = async (a, body, msg) => { try { await call(a, {t:TT, ...body}); await reload(msg); } catch(e){ if (e.message === 'teacher') { TT = null; teacherGate(); } else alert(say(e)); } };
+function shrink(file){
+  return new Promise((ok, no) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const s = Math.min(im.width, im.height), c = document.createElement('canvas'); c.width = c.height = 200;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 200, 200);
+      // 直式照片的頭通常偏上
+      x.drawImage(im, (im.width - s) / 2, (im.height - s) * .25, s, s, 0, 0, 200, 200);
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', .8));
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); no(new Error('img')); };
+    im.src = url;
+  });
+}
+function classPanel(){
+  const h = $('tclasses'); if (!h) return;
+  const c = TDATA.find(x => x.id === TCLS);
+  h.innerHTML = `<h3>班級</h3><div class="chips">${TDATA.map(x => `<button class="choice ${x.id === TCLS ? 'on' : ''}" data-tc="${esc(x.id)}">${esc(x.id)}（${x.students.length} 人）</button>`).join('')}</div>
+    <p><input id="newc" placeholder="新班級名稱，例如 GF08" maxlength="12"><button class="choice" id="addc">建立班級</button></p>
+    <p><label class="choice">📥 匯入名單照片檔<input type="file" id="imp" accept=".json,application/json" hidden></label></p>
+    ${c ? `<div class="q"><h2>${esc(c.id)}</h2>
+      <p>班級通關碼 <b class="code">${esc(c.code)}</b><br><input id="ccode" maxlength="12" placeholder="改成自己好記的（至少 4 字）"><button class="choice" id="setcode">更改</button><br><small>學生每台裝置第一次要輸入。改碼後，大家要重新輸入。</small></p>
+      <button class="big" id="tboard">🏆 看 ${esc(c.id)} 排行榜</button>
+      <h3>開放書本（只影響 ${esc(c.id)}）</h3>
+      ${Object.entries(ZONES).map(([L, ids]) => `<p><button class="choice" data-zone="${L}">${ids.every(id => c.open & 1 << IDS.indexOf(id)) ? '關閉' : '開放'}整個 ${L} 區</button></p><p>${ids.map(id => `<label class="tag"><input type="checkbox" data-b="${id}" ${c.open & 1 << IDS.indexOf(id) ? 'checked' : ''}> p.${id}</label>`).join(' ')}</p>`).join('')}
+      <p><small>勾選後學生不用輸入任何碼，約半分鐘內會自動更新。</small></p>
+      <h3>學生名單</h3>
+      <div class="roster">${c.students.map(s => `<div>${face(c.students, s.n, 'face big')}<b>${esc(s.n)}</b><button class="x" data-del="${esc(s.n)}" aria-label="移除">✕</button></div>`).join('') || '<p>還沒有學生</p>'}</div>
+      <p><textarea id="names" rows="3" placeholder="貼上英文名字，一行一個或用逗號分開"></textarea><button class="choice" id="addn">加入名單</button></p>
+      <p><label class="choice">📷 上傳大頭照（可一次選很多張）<input type="file" id="pics" accept="image/*" multiple hidden></label><br><small>用「檔名」當學生名字，例如 Amy.jpg。可從 Drive 下載照片資料夾後全選。</small></p>
+      <button class="choice" id="delc">🗑 刪除這個班級</button></div>` : '<p>請先建立班級。</p>'}`;
+  h.querySelectorAll('[data-tc]').forEach(b => b.onclick = () => { TCLS = b.dataset.tc; teacher(); });
+  $('addc').onclick = () => { const id = $('newc').value.trim().toUpperCase(); if (!id) return; if (TDATA.some(x => x.id === id)) { TCLS = id; return teacher('這個班級已經有了'); } TCLS = id; act('tclass', {id, openDefault:A_OPEN}, '✅ 已建立 ' + esc(id)); };
+  $('imp').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    let j; try { j = JSON.parse(await f.text()); if (j.type !== 'vocab-roster' || !Array.isArray(j.classes)) throw 0; } catch(x){ return alert('這不是名單照片檔。'); }
+    teacher('匯入中…請不要關掉');
+    try {
+      for (const k of j.classes) {
+        const id = String(k.id).toUpperCase();
+        if (!TDATA.some(x => x.id === id)) await call('tclass', {t:TT, id, openDefault:A_OPEN});
+        for (let i = 0; i < k.students.length; i += 40) await call('tstudents', {t:TT, cls:id, add:k.students.slice(i, i + 40)});
+      }
+      await reload('✅ 匯入完成');
+    } catch(x){ await reload('❌ 匯入沒有完成：' + say(x)); }
+  };
+  if (!c) return;
+  $('setcode').onclick = () => { const v = $('ccode').value.trim(); if (v.length < 4) return alert('至少要 4 個字。'); act('tclass', {id:c.id, code:v}, '✅ 通關碼已更改'); };
+  $('tboard').onclick = () => boardScreen(() => teacher(), () => call('tboard', {t:TT, cls:c.id}), c.id, c.students);
+  const setOpen = m => { c.open = m; classPanel(); call('tclass', {t:TT, id:c.id, open:m}).then(() => api1('cl_data_' + c.id, {open:m, roster:c.students})).catch(e => { alert('沒有存到雲端：' + say(e)); reload(); }); };
+  h.querySelectorAll('[data-b]').forEach(b => b.onchange = () => setOpen(c.open ^ 1 << IDS.indexOf(b.dataset.b)));
+  h.querySelectorAll('[data-zone]').forEach(b => b.onclick = () => { const bits = ZONES[b.dataset.zone].reduce((x, id) => x | 1 << IDS.indexOf(id), 0); setOpen((c.open & bits) === bits ? c.open & ~bits : c.open | bits); });
+  h.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const n = b.dataset.del, x = cls(), s = x.roster.find(r => same(r.n, n)); ask(`把 ${n} 從 ${c.id} 移除？照片和排行榜成績會一起刪掉。`, () => { if (s) { x.roster = x.roster.filter(r => r !== s); saveCls(x); } act('tstudents', {cls:c.id, del:n}, '已移除'); }); });
+  $('addn').onclick = () => { const add = $('names').value.split(/[,，、\n]/).map(s => s.trim()).filter(Boolean).map(n => ({n})); if (add.length) act('tstudents', {cls:c.id, add}, `✅ 加入 ${add.length} 人`); };
+  $('pics').onchange = async e => {
+    const files = [...e.target.files]; if (!files.length) return;
+    teacher('照片處理中…'); const add = []; let bad = 0;
+    for (const f of files) { try { add.push({n:f.name.replace(/\.[^.]+$/, '').replace(/\s*\(\d+\)$/, '').trim(), photo:await shrink(f)}); } catch(x){ bad++; } }
+    try { for (let i = 0; i < add.length; i += 40) await call('tstudents', {t:TT, cls:c.id, add:add.slice(i, i + 40)}); await reload(`✅ 上傳 ${add.length} 張` + (bad ? `，${bad} 張打不開（HEIC 請先轉成 JPG）` : '')); }
+    catch(x){ await reload('❌ 上傳沒有完成：' + say(x)); }
+  };
+  $('delc').onclick = () => ask(`刪除班級 ${c.id}？名單、照片、排行榜成績都會刪掉，不能復原。`, () => act('tdelclass', {id:c.id}, '已刪除班級'));
+}
+
+try { const s = JSON.parse(sessionStorage.getItem('vr_ses')); if (CLOUD && s && tokens()[s.cls]) SES = s; } catch(e){}
+if (SES) syncNow();
 hub();
 if (/^https?:/.test(location.protocol) && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
