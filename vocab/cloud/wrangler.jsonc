@@ -1,0 +1,8 @@
+{
+  "name": "vocab-sync",
+  "main": "worker.js",
+  "compatibility_date": "2025-01-01",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "vocab", "database_id": "1ccf8ebc-8481-4980-9cd5-70bdc1062336" }
+  ]
+}
