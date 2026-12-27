@@ -12,6 +12,8 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS log(id TEXT PRIMARY KEY, cls TEXT, key TEXT, at INTEGER, page TEXT, act TEXT, fillp INTEGER, readp INTEGER, miss TEXT)',
   'CREATE INDEX IF NOT EXISTS log_cls ON log(cls, key)',
   'CREATE TABLE IF NOT EXISTS hw(id TEXT PRIMARY KEY, cls TEXT, pages TEXT, due TEXT, made INTEGER)',
+  // 4 個圖案密碼（0～8 的圖案編號）
+  'CREATE TABLE IF NOT EXISTS picpin(cls TEXT, key TEXT, pics TEXT, PRIMARY KEY(cls,key))',
   'CREATE TABLE IF NOT EXISTS fails(ip TEXT, hour INTEGER, n INTEGER, PRIMARY KEY(ip,hour))',
 ];
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST,OPTIONS', 'Access-Control-Allow-Headers': 'content-type' };
@@ -57,6 +59,21 @@ const getPin = (db, cls, key) => db.prepare('SELECT * FROM pin WHERE cls=? AND k
 async function fillPins(db) {
   const need = (await db.prepare('SELECT s.cls, s.key FROM students s LEFT JOIN pin p ON p.cls=s.cls AND p.key=s.key WHERE p.code IS NULL LIMIT 500').all()).results;
   if (need.length) await db.batch(need.map(x => db.prepare('INSERT OR IGNORE INTO pin(cls,key,code) VALUES(?,?,?)').bind(x.cls, x.key, rnd())));
+  const np = (await db.prepare('SELECT s.cls, s.key FROM students s LEFT JOIN picpin p ON p.cls=s.cls AND p.key=s.key WHERE p.pics IS NULL LIMIT 500').all()).results;
+  if (np.length) await db.batch(np.map(x => db.prepare('INSERT OR IGNORE INTO picpin VALUES(?,?,?)').bind(x.cls, x.key, rndPics())));
+}
+const rndPics = () => [...crypto.getRandomValues(new Uint8Array(4))].map(x => x % 9).join('');
+// 班級 QR 裡的鑰匙：長的亂碼，跟班級通關碼無關，老師可隨時換掉
+const wallKey = async (db, cls, reset) => {
+  const k = 'wall|' + cls;
+  if (reset) await db.prepare('DELETE FROM config WHERE k=?').bind(k).run();
+  await db.prepare('INSERT OR IGNORE INTO config VALUES(?,?)').bind(k, crypto.randomUUID().replace(/-/g, '').slice(0, 20)).run();
+  return conf(db, k);
+};
+async function needWall(db, b, ip) {
+  const fail = await guard(db, ip, 60), c = await getClass(db, b.cls);
+  if (!c || !b.key || b.key !== await conf(db, 'wall|' + c.id)) { await fail(); bad('wall'); }
+  return c;
 }
 const hwList = async (db, cls) => (await db.prepare('SELECT id,pages,due,made FROM hw WHERE cls=? ORDER BY due, made').bind(cls).all()).results.map(h => ({ id: h.id, pages: JSON.parse(h.pages), due: h.due, made: h.made }));
 async function teacherToken(db) { return hmac(await secret(db), 'teacher|' + await conf(db, 'pass') + '|' + Math.floor(Date.now() / 86400e3)); }
@@ -96,6 +113,20 @@ const ACT = {
     const p = c && await getPin(db, c.id, key);
     const mine = p && await guard(db, 'acct:' + c.id + '|' + key, 20);   // 通關碼可能很短，同一個帳號猜太多次先擋
     if (!p || String(b.code || '').normalize('NFKC').trim().toUpperCase() !== p.code) { await fail(); if (mine) await mine(); bad('code'); }
+    if (p.off) bad('off');
+    return { token: await stuToken(db, c.id, key, p.code) };
+  },
+  // 掃班級 QR：列出大頭照
+  async wall(db, b, ip) {
+    const c = await needWall(db, b, ip);
+    const r = (await db.prepare('SELECT s.name,s.photo FROM students s LEFT JOIN pin p ON p.cls=s.cls AND p.key=s.key WHERE s.cls=? AND COALESCE(p.off,0)=0 ORDER BY s.key').bind(c.id).all()).results;
+    return { cls: c.id, students: r.map(x => ({ n: x.name, photo: x.photo || '' })) };
+  },
+  async piclogin(db, b, ip) {
+    const c = await needWall(db, b, ip), key = lc(b.name);
+    const mine = await guard(db, 'pic:' + c.id + '|' + key, 12);
+    const p = await getPin(db, c.id, key), pp = await db.prepare('SELECT pics FROM picpin WHERE cls=? AND key=?').bind(c.id, key).first();
+    if (!p || !pp || String(b.pics || '') !== pp.pics) { await mine(); bad('pics'); }
     if (p.off) bad('off');
     return { token: await stuToken(db, c.id, key, p.code) };
   },
@@ -165,8 +196,8 @@ const ACT = {
     await needTeacher(db, b);
     await fillPins(db);
     const cs = (await db.prepare('SELECT * FROM classes ORDER BY id').all()).results;
-    const ss = (await db.prepare('SELECT s.cls,s.name,s.photo,p.code,p.off FROM students s LEFT JOIN pin p ON p.cls=s.cls AND p.key=s.key ORDER BY s.cls,s.key').all()).results;
-    return { classes: cs.map(c => ({ id: c.id, code: c.code, open: c.open, students: ss.filter(s => s.cls === c.id).map(s => ({ n: s.name, photo: s.photo || '', code: s.code, off: s.off || 0 })) })) };
+    const ss = (await db.prepare('SELECT s.cls,s.name,s.photo,p.code,p.off,q.pics FROM students s LEFT JOIN pin p ON p.cls=s.cls AND p.key=s.key LEFT JOIN picpin q ON q.cls=s.cls AND q.key=s.key ORDER BY s.cls,s.key').all()).results;
+    return { classes: cs.map(c => ({ id: c.id, code: c.code, open: c.open, students: ss.filter(s => s.cls === c.id).map(s => ({ n: s.name, photo: s.photo || '', code: s.code, off: s.off || 0, pics: s.pics })) })) };
   },
   async tclass(db, b) {
     await needTeacher(db, b);
@@ -180,7 +211,8 @@ const ACT = {
   },
   async tdelclass(db, b) {
     await needTeacher(db, b); const id = cleanCls(b.id);
-    await db.batch(['classes WHERE id', 'students WHERE cls', 'events WHERE cls', 'inbox WHERE cls', 'pin WHERE cls', 'log WHERE cls', 'hw WHERE cls'].map(w => db.prepare(`DELETE FROM ${w}=?`).bind(id)));
+    await db.prepare('DELETE FROM config WHERE k=?').bind('wall|' + id).run();
+    await db.batch(['classes WHERE id', 'students WHERE cls', 'events WHERE cls', 'inbox WHERE cls', 'pin WHERE cls', 'log WHERE cls', 'hw WHERE cls', 'picpin WHERE cls'].map(w => db.prepare(`DELETE FROM ${w}=?`).bind(id)));
     return {};
   },
   async tstudents(db, b) {
@@ -192,7 +224,7 @@ const ACT = {
       stmts.push(db.prepare('INSERT INTO students(cls,key,name,photo) VALUES(?1,?2,?3,?4) ON CONFLICT(cls,key) DO UPDATE SET name=?3, photo=COALESCE(?4,photo)')
         .bind(c.id, lc(n), n, photoOk(x.photo) ? x.photo : null));
     }
-    if (b.del) for (const t of ['students', 'events', 'pin', 'log']) stmts.push(db.prepare(`DELETE FROM ${t} WHERE cls=? AND key=?`).bind(c.id, lc(b.del)));
+    if (b.del) for (const t of ['students', 'events', 'pin', 'log', 'picpin']) stmts.push(db.prepare(`DELETE FROM ${t} WHERE cls=? AND key=?`).bind(c.id, lc(b.del)));
     if (stmts.length) await db.batch(stmts);
     await fillPins(db);
     return { n: stmts.length };
@@ -201,7 +233,10 @@ const ACT = {
     await needTeacher(db, b); await fillPins(db);
     const cls = cleanCls(b.cls), key = lc(b.name);
     if (b.off != null) await db.prepare('UPDATE pin SET off=? WHERE cls=? AND key=?').bind(b.off ? 1 : 0, cls, key).run();
-    if (b.newcode) await db.prepare('UPDATE pin SET code=? WHERE cls=? AND key=?').bind(rnd(), cls, key).run();
+    if (b.newcode) {
+      await db.prepare('UPDATE pin SET code=? WHERE cls=? AND key=?').bind(rnd(), cls, key).run();
+      await db.prepare('UPDATE picpin SET pics=? WHERE cls=? AND key=?').bind(rndPics(), cls, key).run();
+    }
     return {};
   },
   // 老師自訂通關碼：全部檢查通過才一起存；同班不可重複
@@ -223,6 +258,11 @@ const ACT = {
     if (errors.length) return { saved: 0, errors };
     if (changed.size) await db.batch([...changed].map(k => db.prepare('UPDATE pin SET code=? WHERE cls=? AND key=?').bind(code.get(k), cls, k)));
     return { saved: changed.size, errors };
+  },
+  async twall(db, b) {
+    await needTeacher(db, b);
+    const c = await getClass(db, b.cls); if (!c) bad('bad');
+    return { key: await wallKey(db, c.id, !!b.reset) };
   },
   async thw(db, b) {
     await needTeacher(db, b);
@@ -270,7 +310,7 @@ let ready = false;
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
-    if (req.method !== 'POST') return J({ ok: true, name: 'vocab-sync', v: 3 });
+    if (req.method !== 'POST') return J({ ok: true, name: 'vocab-sync', v: 4 });
     try {
       if (!ready) { await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s))); ready = true; }
       const text = await req.text(); if (text.length > 3e6) return J({ ok: false, error: 'big' }, 413);
