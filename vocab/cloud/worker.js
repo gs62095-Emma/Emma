@@ -1,4 +1,4 @@
-// 英檢小書單字冒險：班級、名單、大頭照、開放書本、排行榜（Cloudflare Worker + D1，綁定名稱 DB）
+// 英檢小書單字冒險：班級、名單、大頭照、開放書本、排行榜、作業（Cloudflare Worker + D1，綁定名稱 DB）
 // 程式裡沒有任何密碼：老師密碼第一次由老師自己在網站上設定，只存雜湊值。
 const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS config(k TEXT PRIMARY KEY, v TEXT)',
@@ -7,6 +7,11 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY, cls TEXT, key TEXT, week TEXT, pts INTEGER, page TEXT, stars INTEGER, fill REAL, zone TEXT, boss REAL)',
   'CREATE INDEX IF NOT EXISTS ev_cls ON events(cls, week)',
   'CREATE TABLE IF NOT EXISTS inbox(id TEXT PRIMARY KEY, cls TEXT, name TEXT, kind TEXT, value INTEGER)',
+  // 每位學生的個人通關碼、是否停用、最後上線、累計練習秒數
+  'CREATE TABLE IF NOT EXISTS pin(cls TEXT, key TEXT, code TEXT, off INTEGER DEFAULT 0, seen INTEGER DEFAULT 0, secs INTEGER DEFAULT 0, PRIMARY KEY(cls,key))',
+  'CREATE TABLE IF NOT EXISTS log(id TEXT PRIMARY KEY, cls TEXT, key TEXT, at INTEGER, page TEXT, act TEXT, fillp INTEGER, readp INTEGER, miss TEXT)',
+  'CREATE INDEX IF NOT EXISTS log_cls ON log(cls, key)',
+  'CREATE TABLE IF NOT EXISTS hw(id TEXT PRIMARY KEY, cls TEXT, pages TEXT, due TEXT, made INTEGER)',
   'CREATE TABLE IF NOT EXISTS fails(ip TEXT, hour INTEGER, n INTEGER, PRIMARY KEY(ip,hour))',
 ];
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST,OPTIONS', 'Access-Control-Allow-Headers': 'content-type' };
@@ -44,13 +49,25 @@ async function guard(db, ip, max) {
   return async () => { await db.prepare('INSERT INTO fails VALUES(?,?,1) ON CONFLICT(ip,hour) DO UPDATE SET n=n+1').bind(ip, h).run(); await db.prepare('DELETE FROM fails WHERE hour<?').bind(h - 1).run(); };
 }
 const getClass = (db, id) => db.prepare('SELECT * FROM classes WHERE id=?').bind(cleanCls(id)).first();
-const classToken = async (db, c) => hmac(await secret(db), 'class|' + c.id + '|' + c.code);
+const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const rnd = () => [...crypto.getRandomValues(new Uint8Array(6))].map(x => ABC[x % 32]).join('');
+const stuToken = async (db, cls, key, code) => hmac(await secret(db), 'stu|' + cls + '|' + key + '|' + code);
+const getPin = (db, cls, key) => db.prepare('SELECT * FROM pin WHERE cls=? AND key=?').bind(cls, key).first();
+// 名單上還沒有通關碼的學生補發
+async function fillPins(db) {
+  const need = (await db.prepare('SELECT s.cls, s.key FROM students s LEFT JOIN pin p ON p.cls=s.cls AND p.key=s.key WHERE p.code IS NULL LIMIT 500').all()).results;
+  if (need.length) await db.batch(need.map(x => db.prepare('INSERT OR IGNORE INTO pin(cls,key,code) VALUES(?,?,?)').bind(x.cls, x.key, rnd())));
+}
+const hwList = async (db, cls) => (await db.prepare('SELECT id,pages,due,made FROM hw WHERE cls=? ORDER BY due, made').bind(cls).all()).results.map(h => ({ id: h.id, pages: JSON.parse(h.pages), due: h.due, made: h.made }));
 async function teacherToken(db) { return hmac(await secret(db), 'teacher|' + await conf(db, 'pass') + '|' + Math.floor(Date.now() / 86400e3)); }
 async function needTeacher(db, b) { if (!await conf(db, 'pass') || b.t !== await teacherToken(db)) bad('teacher'); }
 async function needStudent(db, b) {
-  const c = await getClass(db, b.cls); if (!c || b.token !== await classToken(db, c)) bad('code');
+  const c = await getClass(db, b.cls); if (!c) bad('name');
   const s = await db.prepare('SELECT key,name,state,state_t FROM students WHERE cls=? AND key=?').bind(c.id, lc(b.name)).first();
   if (!s) bad('name');
+  const p = await getPin(db, c.id, s.key);
+  if (!p || b.token !== await stuToken(db, c.id, s.key, p.code)) bad('code');
+  if (p.off) bad('off');
   return [c, s];
 }
 async function board(db, cls, week) {
@@ -75,19 +92,28 @@ async function board(db, cls, week) {
 const ACT = {
   async classes(db) { return { classes: (await db.prepare('SELECT id FROM classes ORDER BY id').all()).results.map(r => r.id) }; },
   async join(db, b, ip) {
-    const fail = await guard(db, ip, 30), c = await getClass(db, b.cls);
-    if (!c || String(b.code || '').trim().toUpperCase() !== c.code) { await fail(); bad('code'); }
-    return { token: await classToken(db, c) };
+    const fail = await guard(db, ip, 60), c = await getClass(db, b.cls), key = lc(b.name);
+    const p = c && await getPin(db, c.id, key);
+    if (!p || String(b.code || '').trim().toUpperCase() !== p.code) { await fail(); bad('code'); }
+    if (p.off) bad('off');
+    return { token: await stuToken(db, c.id, key, p.code) };
   },
   async login(db, b) {
     const [c, s] = await needStudent(db, b);
     const r = (await db.prepare('SELECT name,photo FROM students WHERE cls=? ORDER BY key').bind(c.id).all()).results;
-    return { name: s.name, open: c.open, roster: r.map(x => ({ n: x.name, photo: x.photo || '' })), state: s.state ? JSON.parse(s.state) : null, stateT: s.state_t };
+    return { name: s.name, open: c.open, roster: r.map(x => ({ n: x.name, photo: x.photo || '' })), state: s.state ? JSON.parse(s.state) : null, stateT: s.state_t, hw: await hwList(db, c.id) };
   },
   async sync(db, b) {
     const [c, s] = await needStudent(db, b), week = weekKey(), stmts = [];
     for (const e of (Array.isArray(b.events) ? b.events : []).slice(0, 40)) {
       if (!e || typeof e.id !== 'string' || e.id.length > 60) continue;
+      if (typeof e.act === 'string') {
+        if (!/^\d{1,2}-\d{1,2}$/.test(e.page) || !['cards', 'fill', 'boss', 'run', 'shop'].includes(e.act)) continue;
+        const miss = Array.isArray(e.miss) ? e.miss.slice(0, 40).map(w => cleanName(w)).filter(Boolean) : [];
+        stmts.push(db.prepare('INSERT OR IGNORE INTO log VALUES(?,?,?,?,?,?,?,?,?)').bind(c.id + '|' + s.key + '|' + e.id, c.id, s.key,
+          num(e.at, Date.now() - 30 * 86400e3, Date.now() + 3600e3) || Date.now(), e.page, e.act, num(e.fillp, 0, 100), num(e.readp, 0, 100), JSON.stringify(miss)));
+        continue;
+      }
       const page = /^\d{1,2}-\d{1,2}$/.test(e.page) ? e.page : null, zone = /^[A-Z]$/.test(e.zone) ? e.zone : null;
       // 事件的週次用發生時間算，離線後補傳不會算錯週
       const at = num(e.at, Date.now() - 30 * 86400e3, Date.now() + 3600e3) || Date.now();
@@ -103,7 +129,8 @@ const ACT = {
       const text = JSON.stringify(b.state);
       if (text.length < 60000) await db.prepare('UPDATE students SET state=?, state_t=? WHERE cls=? AND key=?').bind(text, t, c.id, s.key).run();
     }
-    return { open: c.open };
+    await db.prepare('UPDATE pin SET seen=?, secs=secs+? WHERE cls=? AND key=?').bind(Date.now(), Math.round(num(b.secs, 0, 7200) || 0), c.id, s.key).run();
+    return { open: c.open, hw: await hwList(db, c.id) };
   },
   async board(db, b) { const [c] = await needStudent(db, b); return { week: await board(db, c.id, weekKey()), all: await board(db, c.id), since: weekKey() }; },
   async send(db, b) {
@@ -135,16 +162,15 @@ const ACT = {
   },
   async tget(db, b) {
     await needTeacher(db, b);
+    await fillPins(db);
     const cs = (await db.prepare('SELECT * FROM classes ORDER BY id').all()).results;
-    const ss = (await db.prepare('SELECT cls,name,photo FROM students ORDER BY cls,key').all()).results;
-    return { classes: cs.map(c => ({ id: c.id, code: c.code, open: c.open, students: ss.filter(s => s.cls === c.id).map(s => ({ n: s.name, photo: s.photo || '' })) })) };
+    const ss = (await db.prepare('SELECT s.cls,s.name,s.photo,p.code,p.off FROM students s LEFT JOIN pin p ON p.cls=s.cls AND p.key=s.key ORDER BY s.cls,s.key').all()).results;
+    return { classes: cs.map(c => ({ id: c.id, code: c.code, open: c.open, students: ss.filter(s => s.cls === c.id).map(s => ({ n: s.name, photo: s.photo || '', code: s.code, off: s.off || 0 })) })) };
   },
   async tclass(db, b) {
     await needTeacher(db, b);
     const id = cleanCls(b.id); if (!id) bad('bad');
     const old = await getClass(db, id);
-    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    const rnd = () => [...crypto.getRandomValues(new Uint8Array(6))].map(x => abc[x % 32]).join('');
     let code = b.code == null ? old?.code || rnd() : String(b.code).trim().toUpperCase().slice(0, 12);
     if (code.length < 4) bad('short');
     const open = b.open == null ? old?.open ?? Number(b.openDefault || 0) : Math.round(num(b.open, 0, 2 ** 30) || 0);
@@ -153,7 +179,7 @@ const ACT = {
   },
   async tdelclass(db, b) {
     await needTeacher(db, b); const id = cleanCls(b.id);
-    await db.batch(['classes WHERE id', 'students WHERE cls', 'events WHERE cls', 'inbox WHERE cls'].map(w => db.prepare(`DELETE FROM ${w}=?`).bind(id)));
+    await db.batch(['classes WHERE id', 'students WHERE cls', 'events WHERE cls', 'inbox WHERE cls', 'pin WHERE cls', 'log WHERE cls', 'hw WHERE cls'].map(w => db.prepare(`DELETE FROM ${w}=?`).bind(id)));
     return {};
   },
   async tstudents(db, b) {
@@ -165,9 +191,49 @@ const ACT = {
       stmts.push(db.prepare('INSERT INTO students(cls,key,name,photo) VALUES(?1,?2,?3,?4) ON CONFLICT(cls,key) DO UPDATE SET name=?3, photo=COALESCE(?4,photo)')
         .bind(c.id, lc(n), n, photoOk(x.photo) ? x.photo : null));
     }
-    if (b.del) for (const t of ['students', 'events']) stmts.push(db.prepare(`DELETE FROM ${t} WHERE cls=? AND key=?`).bind(c.id, lc(b.del)));
+    if (b.del) for (const t of ['students', 'events', 'pin', 'log']) stmts.push(db.prepare(`DELETE FROM ${t} WHERE cls=? AND key=?`).bind(c.id, lc(b.del)));
     if (stmts.length) await db.batch(stmts);
+    await fillPins(db);
     return { n: stmts.length };
+  },
+  async tstu(db, b) {
+    await needTeacher(db, b); await fillPins(db);
+    const cls = cleanCls(b.cls), key = lc(b.name);
+    if (b.off != null) await db.prepare('UPDATE pin SET off=? WHERE cls=? AND key=?').bind(b.off ? 1 : 0, cls, key).run();
+    if (b.newcode) await db.prepare('UPDATE pin SET code=? WHERE cls=? AND key=?').bind(rnd(), cls, key).run();
+    return {};
+  },
+  async thw(db, b) {
+    await needTeacher(db, b);
+    const c = await getClass(db, b.cls); if (!c) bad('bad');
+    const pages = [...new Set((Array.isArray(b.pages) ? b.pages : []).filter(p => /^\d{1,2}-\d{1,2}$/.test(p)))].slice(0, 30);
+    if (!pages.length || !/^\d{4}-\d{2}-\d{2}$/.test(b.due)) bad('bad');
+    await db.prepare('INSERT INTO hw VALUES(?,?,?,?,?)').bind(crypto.randomUUID(), c.id, JSON.stringify(pages), b.due, Date.now()).run();
+    return {};
+  },
+  async thwdel(db, b) { await needTeacher(db, b); await db.prepare('DELETE FROM hw WHERE id=?').bind(String(b.id)).run(); return {}; },
+  // 全班作業情形：舊進度看學生存的狀態，正確率和錯字看練習紀錄
+  async treport(db, b) {
+    await needTeacher(db, b); await fillPins(db);
+    const cls = cleanCls(b.cls);
+    const q = sql => db.prepare(sql).bind(cls).all().then(r => r.results);
+    const [ss, logs] = await Promise.all([
+      q('SELECT s.key,s.name,s.state,p.off,p.seen,p.secs FROM students s LEFT JOIN pin p ON p.cls=s.cls AND p.key=s.key WHERE s.cls=? ORDER BY s.key'),
+      q('SELECT key,at,page,act,fillp,readp,miss FROM log WHERE cls=? ORDER BY at'),
+    ]);
+    const students = ss.map(s => {
+      const prog = {}, at = id => prog[id] || (prog[id] = { acts: {}, acc: 0, fillp: null, readp: null, miss: {}, done: null });
+      let state = {}; try { state = JSON.parse(s.state) || {}; } catch {}
+      for (const [k, v] of Object.entries(state)) if (k.startsWith('prog_') && v) { const x = at(k.slice(5)); for (const a of ['cards', 'fill', 'boss', 'run', 'shop']) if (v[a]) x.acts[a] = 1; x.acc = v.acc || 0; }
+      for (const r of logs) if (r.key === s.key) {
+        const x = at(r.page); x.acts[r.act] = 1;
+        if (r.act === 'fill') { x.fillp = r.fillp; x.readp = r.readp; for (const w of JSON.parse(r.miss || '[]')) x.miss[w] = (x.miss[w] || 0) + 1; }
+        if (!x.done && x.acts.cards && x.acts.fill) x.done = r.at;
+      }
+      for (const x of Object.values(prog)) { const n = Object.keys(x.acts).length; x.stars = n === 5 ? (x.acc >= 0.8 ? 3 : 2) : (x.acts.cards && x.acts.fill ? 1 : 0); x.n = n; }
+      return { n: s.name, off: s.off || 0, seen: s.seen || 0, secs: s.secs || 0, prog };
+    });
+    return { students, hw: await hwList(db, cls) };
   },
   async tboard(db, b) { await needTeacher(db, b); const id = cleanCls(b.cls); return { week: await board(db, id, weekKey()), all: await board(db, id), since: weekKey() }; },
   async tinbox(db, b) { await needTeacher(db, b); return { items: (await db.prepare('SELECT id,name,kind,value FROM inbox WHERE cls=?').bind(cleanCls(b.cls)).all()).results }; },
@@ -183,7 +249,7 @@ let ready = false;
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
-    if (req.method !== 'POST') return J({ ok: true, name: 'vocab-sync', v: 1 });
+    if (req.method !== 'POST') return J({ ok: true, name: 'vocab-sync', v: 2 });
     try {
       if (!ready) { await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s))); ready = true; }
       const text = await req.text(); if (text.length > 3e6) return J({ ok: false, error: 'big' }, 413);

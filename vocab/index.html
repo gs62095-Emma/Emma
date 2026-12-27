@@ -187,6 +187,15 @@ input{font:inherit;padding:8px;border:2px solid #94a3b8;border-radius:10px;margi
   #wsprint .wpage{break-after:page}#wsprint .wpage:last-child{break-after:auto}}
 @page{size:A4 landscape;margin:8mm 10mm}
 
+#netlock{position:fixed;inset:0;z-index:999;background:rgba(12,8,40,.92);display:flex;align-items:center;justify-content:center;padding:20px}
+.hwbox{background:#fff7d6;border:3px solid #f59e0b;border-radius:14px;padding:8px 10px;margin:8px auto;max-width:620px;color:#422006}.hwbox h3{margin:2px 0}
+.hwitem{border-top:1px dashed #d97706;padding:6px 0}.hwitem.ok b{color:#15803d}.hwitem.late b{color:#b91c1c}.hwitem .choice{margin:3px;min-height:0;padding:6px 10px}
+.keep{font-size:15px;color:#fde68a}
+.report .scroll{overflow-x:auto}.report table{border-collapse:collapse;width:100%;font-size:14px}.report th,.report td{border:1px solid #cbd5e1;padding:5px 6px;text-align:center;background:#fff}
+.report th{background:#e0e7ff}.report td.ok{background:#dcfce7}.report td.late{background:#fee2e2}.report tr.off td{color:#94a3b8}.report .row{cursor:pointer}.report .detail td{text-align:left;background:#f8fafc}
+.roster>div.off{opacity:.5}.roster code{display:block;font-size:16px;font-weight:800;letter-spacing:1px}
+#wsprint .codes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0}.codecard{border:1px dashed #666;padding:10px;text-align:center;font-family:sans-serif;font-size:11pt;line-height:1.5;break-inside:avoid}.codecard b.big{font-size:20pt;letter-spacing:3px}
+
 .shelfroom{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px 8px;background:linear-gradient(#7c4a1e,#5b3413);border-radius:18px;padding:14px 10px;margin:12px 0}
 .book{border:0;border-radius:8px 12px 12px 8px;min-height:104px;color:#fff;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;box-shadow:inset 8px 0 0 rgba(0,0,0,.22),0 6px 0 #3b220c;text-shadow:0 1px 3px rgba(0,0,0,.45)}
 .book b{font-size:21px;white-space:nowrap}.book span{font-size:18px;color:#fde047;letter-spacing:1px}
@@ -408,6 +417,7 @@ function hub(){
   app.innerHTML = shelfHead() + `
     <div class="libtop">${art('candle', 'candle', '🕯️')}<h1>英檢小書<br><small>魔法學院圖書館</small></h1>${art('candle', 'candle', '🕯️')}</div>
     ${SES ? `<button class="big" id="rankbtn">🏆 排行榜</button>` : `<input id="nick" placeholder="輸入暱稱（和老師名單一樣）" maxlength="10" value="${esc(me)}">`}
+    ${hwBox()}
     <div class="hall"><div class="wizard">${art('wiz1', 'w1', '🦒')}${art('wiz2', 'w2', '🪄')}</div></div>
     <p class="coin">🪙 ${coins()} 金幣　⭐ ${total} / ${IDS.length * 3}</p>
     <section class="zone abc">${[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((L, i) => { const ok = !!ZONES[L] && ZONES[L].some(isOpen);
@@ -420,6 +430,7 @@ function hub(){
     <div class="lobbyfoot">${SES ? `<button class="choice" id="switch">${esc(SES.cls)} ${esc(SES.name)}・換人</button>` : ''}<button class="choice" id="teach">👩‍🏫 老師專區</button></div></div>`;
   if ($('nick')) $('nick').oninput = e => store.set('nick', e.target.value.trim());
   if (SES) { $('switch').onclick = async () => { await syncNow(); loginScreen(); }; $('rankbtn').onclick = studentBoard; syncNow(); }
+  hwBind();
   app.querySelectorAll('.plank.lit').forEach(b => b.onclick = () => { b.classList.add('pop'); setTimeout(() => { if (app.contains(b)) { letterScreen(b.id.slice(4)); window.scrollTo(0, 0); } }, 260); });
   $('dollbtn').onclick = () => boing('dollbtn', () => dollScreen());
   $('sendbtn').onclick = () => boing('sendbtn', () => sendScreen());
@@ -588,7 +599,7 @@ function beginCards(){
 // ===== 拖曳填空（規則同 v3）=====
 function beginFill(){
   stop();
-  S.clean = 0; S.placed = {}; S.used = {}; S.wrong = 0; S.wrongCnt = {};
+  S.clean = 0; S.miss = new Set(); S.placed = {}; S.used = {}; S.wrong = 0; S.wrongCnt = {};
   S.t0 = Date.now(); S.end = 0; S.pauseAt = 0; S.done = false; S.choiceFor = null;
   renderFill();
   every(updTimer, 200);
@@ -660,7 +671,7 @@ function bindFill(){
 function tryPlace(i, w){
   if (S.placed[i] || S.choiceFor !== null) return;
   if (w === ANS[i]) { place(i, w, !S.wrongCnt[i]); return; }
-  S.wrong++; S.combo = 0;
+  S.wrong++; S.combo = 0; (S.miss = S.miss || new Set()).add(ANS[i]);
   S.wrongCnt[i] = (S.wrongCnt[i] || 0) + 1;
   if (S.wrongCnt[i] >= 2) {
     lose(50, `第 ${i+1} 格連錯兩次`);
@@ -713,6 +724,7 @@ function submitRead(){
   Q.forEach((q, i) => { S.pts += (first.a[i] ? 100 : a[i] ? 50 : 0) + (first.e[i] ? 100 : e[i] ? 50 : 0); });
   if (!S.skipped) answered(3);
   const acc = ((S.clean || 0) / ANS.length + (count(first.a) + count(first.e)) / (2 * Q.length)) / 2;
+  S.rep = {f:Math.round((S.clean || 0) / ANS.length * 100), r:Math.round(count(first.a) / Q.length * 100)};
   mark('fill', acc);
   const text = sid => PASS.find(s => s.id === sid).p.map(x => typeof x === 'string' ? x : shown(x)).join('');
   const detail = `<p>填空 ${total().toFixed(1)} 秒（含錯誤加秒，錯 ${S.wrong} 次）</p><p>閱讀答對 ${count(a)}/${Q.length}，證據正確 ${count(e)}/${Q.length}</p><p>第一次正確率 ${Math.round(acc*100)}%</p>` +
@@ -1980,7 +1992,9 @@ window.alert = m => ask(m);
 // ===== 雲端班級：學生登入、同步、排行榜 =====
 const API_URL = 'https://vocab-sync.gs62095.workers.dev';
 const api0 = store.get.bind(store), api1 = store.set.bind(store);
-const API = api0('api', API_URL), CLOUD = API !== 'off';
+// 只有在本機測試時才能改雲端網址；正式網站一定要登入
+const LOCAL = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const API = LOCAL ? api0('api', API_URL) : API_URL, CLOUD = API !== 'off';
 let SES = null, TCLS = null, TT = null;
 // 個人資料依「班級＋名字」分開存，同一台平板換人玩不會混在一起
 const DEVICE = /^(api$|open$|class|sync$|tkey$|test$|cl_)/;
@@ -1990,8 +2004,16 @@ store.set = (k, v) => {
   if (!SES || DEVICE.test(k)) return api1(k, v);
   const ok = api1(ukey() + k, v); api1('cl_t:' + ukey(), Date.now()); return ok;
 };
-const tokens = () => api0('cl_tok', {});
-const setToken = (cls, t) => { const x = tokens(); if (t) x[cls] = t; else delete x[cls]; api1('cl_tok', x); };
+// 個人登入憑證：勾「記住這台裝置」才長期保存，否則關掉分頁就失效
+const tkey = (cls, name) => cls + '|' + name.toLowerCase();
+const tempTok = () => { try { return JSON.parse(sessionStorage.getItem('vr_tok')) || {}; } catch(e){ return {}; } };
+const tokens = () => ({...api0('cl_tok2', {}), ...tempTok()});
+const setToken = (cls, name, t, keep) => {
+  const k = tkey(cls, name), saved = api0('cl_tok2', {}), temp = tempTok();
+  delete saved[k]; delete temp[k];
+  if (t) (keep ? saved : temp)[k] = t;
+  api1('cl_tok2', saved); try { sessionStorage.setItem('vr_tok', JSON.stringify(temp)); } catch(e){}
+};
 const clData = cls => api0('cl_data_' + cls, {open:null, roster:[]});
 async function call(a, body = {}){
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
@@ -2001,14 +2023,14 @@ async function call(a, body = {}){
   if (!j.ok) throw new Error(j.error || 'server');
   return j;
 }
-const who = () => ({cls:SES.cls, name:SES.name, token:tokens()[SES.cls]});
-const ERR = {net:'連不上網路，請檢查後再試一次。', code:'班級通關碼不對，請問老師。', name:'名單裡找不到這個名字，請檢查拼字，或請老師把你加進名單。', locked:'試太多次了，請一小時後再試。', pass:'密碼不對。', server:'雲端暫時有問題，請稍後再試。', teacher:'老師登入過期了，請重新登入。', short:'至少要 4 個字。', exists:'老師密碼已經設定過了。'};
+const who = () => ({cls:SES.cls, name:SES.name, token:tokens()[tkey(SES.cls, SES.name)]});
+const ERR = {net:'連不上網路，請檢查後再試一次。', code:'名字或個人通關碼不對，請問老師。', off:'這個帳號已經停用。', name:'名單裡找不到這個名字，請檢查拼字，或請老師把你加進名單。', locked:'試太多次了，請一小時後再試。', pass:'密碼不對。', server:'雲端暫時有問題，請稍後再試。', teacher:'老師登入過期了，請重新登入。', short:'至少要 4 個字。', exists:'老師密碼已經設定過了。'};
 const say = e => ERR[e.message] || ERR.server;
 const face = (roster, n, cls = 'face') => { const s = roster.find(x => x.n.toLowerCase() === n.toLowerCase()); return s && s.photo ? `<img class="${cls}" src="${s.photo}" alt="">` : `<span class="${cls} noface">${esc(n[0] || '?').toUpperCase()}</span>`; };
 
-// ----- 進入畫面：選班級、打名字（每台裝置第一次再加班級通關碼） -----
+// ----- 進入畫面：選班級、打名字、個人通關碼 -----
 function loginScreen(msg = ''){
-  stop(); SES = null; TCLS = null; TT = null;
+  stop(); SES = null; TCLS = null; TT = null; netLock(false);
   try { sessionStorage.removeItem('vr_ses'); } catch(e){}
   const list = api0('cl_list', []), last = api0('cl_last', '');
   let pick = list.includes(last) ? last : '';
@@ -2016,17 +2038,18 @@ function loginScreen(msg = ''){
     <h1>英檢小書<br><small>魔法學院圖書館</small></h1>
     <h3>1. 選班級</h3><div id="clist" class="chips"></div>
     <h3>2. 輸入你的英文名字</h3><input id="lname" placeholder="例如 Amy" maxlength="20" autocomplete="off" autocapitalize="words">
-    <div id="codebox"><h3>3. 班級通關碼（這台第一次才要）</h3><input id="lcode" maxlength="12" autocomplete="off" autocapitalize="characters"></div>
+    <div id="codebox"><h3>3. 個人通關碼</h3><input id="lcode" maxlength="12" autocomplete="off" autocapitalize="characters"><p><label class="keep"><input type="checkbox" id="keep"> 這是我自己的裝置，下次不用再打</label></p></div>
     <p id="lmsg" class="lmsg">${msg}</p>
     <button class="big" id="enter">進入圖書館 ▶</button>
     <button class="choice" id="teach">👩‍🏫 老師專區</button></div>`;
-  const need = () => { $('codebox').style.display = pick && !tokens()[pick] ? '' : 'none'; };
+  const need = () => { const n = $('lname').value.trim().replace(/\s+/g, ' '); $('codebox').style.display = pick && n && tokens()[tkey(pick, n)] ? 'none' : ''; };
   const chips = l => {
     $('clist').innerHTML = l.length ? l.map(c => `<button class="choice ${c === pick ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('') : '<p>老師還沒有建立班級</p>';
     app.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { pick = b.dataset.c; chips(l); });
     need();
   };
   chips(list);
+  $('lname').oninput = need;
   const g = gen;
   call('classes').then(j => { if (g !== gen) return; api1('cl_list', j.classes); if (pick && !j.classes.includes(pick)) pick = ''; chips(j.classes); }).catch(e => { if (g === gen && !list.length) $('lmsg').textContent = say(e); });
   $('teach').onclick = teacherGate;
@@ -2037,17 +2060,15 @@ function loginScreen(msg = ''){
     $('enter').disabled = true; $('lmsg').textContent = '進入中…';
     const g = gen, cls = pick;
     try {
-      let tok = tokens()[cls];
-      if (!tok) { tok = (await call('join', {cls, code:$('lcode').value})).token; setToken(cls, tok); }
+      let tok = tokens()[tkey(cls, name)];
+      if (!tok) { tok = (await call('join', {cls, name, code:$('lcode').value})).token; setToken(cls, name, tok, $('keep').checked); }
       const j = await call('login', {cls, name, token:tok});
       if (g !== gen) return;
-      api1('cl_data_' + cls, {open:j.open, roster:j.roster});
+      api1('cl_data_' + cls, {open:j.open, roster:j.roster, hw:j.hw});
       enterAs(cls, j.name, j);
     } catch(e){
       if (g !== gen) return;
-      // 沒網路：這台裝置以前登入過的同學可以離線使用
-      if (e.message === 'net') { const s = clData(cls).roster.find(x => x.n.toLowerCase() === name.toLowerCase()); if (s && tokens()[cls]) return enterAs(cls, s.n, null); }
-      if (e.message === 'code') setToken(cls, null);
+      if (['code','off','name'].includes(e.message)) setToken(cls, name, null);
       $('enter').disabled = false; $('lmsg').textContent = say(e); need();
     }
   };
@@ -2096,7 +2117,8 @@ async function syncNow(){
   try {
     collect();
     const me = SES, q = api0('cl_q', []), mine = q.filter(x => x.cls === me.cls && x.name === me.name).slice(0, 40);
-    const body = {...who(), events:mine.map(x => x.e)};
+    const secs = api0('cl_secs:' + ukey(), 0), skey = 'cl_secs:' + ukey();
+    const body = {...who(), events:mine.map(x => x.e), secs};
     const t = api0('cl_t:' + ukey(), 0);
     if (api0('cl_pulled:' + ukey(), false) && t > api0('cl_sent:' + ukey(), 0)) {
       body.state = {}; const p = 'vr_' + ukey();
@@ -2108,10 +2130,13 @@ async function syncNow(){
     const ids = new Set(mine.map(x => x.e.id));
     api1('cl_q', api0('cl_q', []).filter(x => !ids.has(x.e.id)));
     if (body.stateT) api1(sentKey, body.stateT);
+    api1(skey, Math.max(0, api0(skey, 0) - secs));
+    netLock(false);
     const d = clData(me.cls);
-    if (d.open !== j.open) { d.open = j.open; api1('cl_data_' + me.cls, d); if (app.querySelector('.library:not(.fight):not(.login) .zone')) LETTER ? letterScreen(LETTER) : hub(); }
+    if (d.open !== j.open || JSON.stringify(d.hw) !== JSON.stringify(j.hw)) { d.open = j.open; d.hw = j.hw; api1('cl_data_' + me.cls, d); if (app.querySelector('.library:not(.fight):not(.login) .zone')) LETTER ? letterScreen(LETTER) : hub(); }
   } catch(e){
-    if (e.message === 'code' || e.message === 'name') { if (e.message === 'code') setToken(SES.cls, null); if (app.querySelector('.library .zone')) loginScreen(say(e)); }
+    if (['code','off','name'].includes(e.message) && SES) { setToken(SES.cls, SES.name, null); netLock(false); document.querySelectorAll('#mini').forEach(x => x.remove()); MINI.open = false; loginScreen(say(e)); }
+    else if (e.message === 'net') netLock(true);
   } finally { syncing = false; }
 }
 if (CLOUD) { setInterval(syncNow, 25000); document.addEventListener('visibilitychange', () => syncNow()); }
@@ -2155,7 +2180,7 @@ const studentBoard = () => boardScreen(hub, async () => { while (syncing) await 
 // ----- 老師：班級、名單、照片、開放書本 -----
 let TDATA = null;
 function teacherGate(){
-  stop(); SES = null;
+  stop(); SES = null; netLock(false);
   try { sessionStorage.removeItem('vr_ses'); } catch(e){}
   if (!CLOUD) return pinGate();
   if (TT) return teacher();
@@ -2213,13 +2238,16 @@ function classPanel(){
     <p><input id="newc" placeholder="新班級名稱，例如 GF08" maxlength="12"><button class="choice" id="addc">建立班級</button></p>
     <p><label class="choice">📥 匯入名單照片檔<input type="file" id="imp" accept=".json,application/json" hidden></label></p>
     ${c ? `<div class="q"><h2>${esc(c.id)}</h2>
-      <p>班級通關碼 <b class="code">${esc(c.code)}</b><br><input id="ccode" maxlength="12" placeholder="改成自己好記的（至少 4 字）"><button class="choice" id="setcode">更改</button><br><small>學生每台裝置第一次要輸入。改碼後，大家要重新輸入。</small></p>
+      <button class="big" id="treport">📊 作業情形</button>
+      <button class="big" id="thwbtn">📝 指派作業</button>
       <button class="big" id="tboard">🏆 看 ${esc(c.id)} 排行榜</button>
       <h3>開放書本（只影響 ${esc(c.id)}）</h3>
       ${Object.entries(ZONES).map(([L, ids]) => `<p><button class="choice" data-zone="${L}">${ids.every(id => (c.open ^ OPEN_FLIP) & 1 << IDS.indexOf(id)) ? '關閉' : '開放'}整個 ${L} 區</button></p><p>${ids.map(id => `<label class="tag"><input type="checkbox" data-b="${id}" ${(c.open ^ OPEN_FLIP) & 1 << IDS.indexOf(id) ? 'checked' : ''}> p.${id}</label>`).join(' ')}</p>`).join('')}
       <p><small>勾選後學生不用輸入任何碼，約半分鐘內會自動更新。</small></p>
       <h3>學生名單</h3>
-      <div class="roster">${c.students.map(s => `<div>${face(c.students, s.n, 'face big')}<b>${esc(s.n)}</b><button class="x" data-del="${esc(s.n)}" aria-label="移除">✕</button></div>`).join('') || '<p>還沒有學生</p>'}</div>
+      <button class="choice" id="pcodes">🖨 列印全班通關碼小卡</button>
+      <div class="roster">${c.students.map(s => `<div class="${s.off ? 'off' : ''}">${face(c.students, s.n, 'face big')}<b>${esc(s.n)}</b><code>${esc(s.code || '')}</code><button class="choice" data-off="${esc(s.n)}">${s.off ? '恢復' : '停用'}</button><button class="choice" data-new="${esc(s.n)}">換碼</button><button class="x" data-del="${esc(s.n)}" aria-label="移除">✕</button></div>`).join('') || '<p>還沒有學生</p>'}</div>
+      <p><small>停用：不能再登入，紀錄保留、可恢復。✕：名字、照片、紀錄全部刪除。換碼：舊碼和已登入的裝置立刻失效。</small></p>
       <p><textarea id="names" rows="3" placeholder="貼上英文名字，一行一個或用逗號分開"></textarea><button class="choice" id="addn">加入名單</button></p>
       <p><label class="choice">📷 上傳大頭照（可一次選很多張）<input type="file" id="pics" accept="image/*" multiple hidden></label><br><small>用「檔名」當學生名字，例如 Amy.jpg。可從 Drive 下載照片資料夾後全選。</small></p>
       <button class="choice" id="delc">🗑 刪除這個班級</button></div>` : '<p>請先建立班級。</p>'}`;
@@ -2239,7 +2267,11 @@ function classPanel(){
     } catch(x){ await reload('❌ 匯入沒有完成：' + say(x)); }
   };
   if (!c) return;
-  $('setcode').onclick = () => { const v = $('ccode').value.trim(); if (v.length < 4) return alert('至少要 4 個字。'); act('tclass', {id:c.id, code:v}, '✅ 通關碼已更改'); };
+  $('treport').onclick = () => reportScreen(c);
+  $('thwbtn').onclick = () => hwScreen(c);
+  $('pcodes').onclick = () => printCodes(c);
+  h.querySelectorAll('[data-off]').forEach(b => b.onclick = () => { const n = b.dataset.off, off = !c.students.find(x => x.n === n).off; ask(off ? `停用 ${n}？他會立刻不能使用，紀錄保留。` : `恢復 ${n} 的使用權限？`, () => act('tstu', {cls:c.id, name:n, off}, off ? '已停用 ' + esc(n) : '已恢復 ' + esc(n))); });
+  h.querySelectorAll('[data-new]').forEach(b => b.onclick = () => { const n = b.dataset.new; ask(`幫 ${n} 換一組新的通關碼？`, () => act('tstu', {cls:c.id, name:n, newcode:true}, '✅ 已換碼')); });
   $('tboard').onclick = () => boardScreen(() => teacher(), () => call('tboard', {t:TT, cls:c.id}), c.id, c.students);
   const setOpen = m => { c.open = m; classPanel(); call('tclass', {t:TT, id:c.id, open:m}).then(() => api1('cl_data_' + c.id, {open:m, roster:c.students})).catch(e => { alert('沒有存到雲端：' + say(e)); reload(); }); };
   h.querySelectorAll('[data-b]').forEach(b => b.onchange = () => setOpen(c.open ^ 1 << IDS.indexOf(b.dataset.b)));
@@ -2256,7 +2288,162 @@ function classPanel(){
   $('delc').onclick = () => ask(`刪除班級 ${c.id}？名單、照片、排行榜成績都會刪掉，不能復原。`, () => act('tdelclass', {id:c.id}, '已刪除班級'));
 }
 
-try { const s = JSON.parse(sessionStorage.getItem('vr_ses')); if (CLOUD && s && tokens()[s.cls]) SES = s; } catch(e){}
+// ===== 作業：學生清單、練習紀錄、連網鎖、老師的指派／作業情形／報表／通關碼小卡 =====
+// ----- 一定要連網才能用 -----
+function netLock(on, text = '需要網路才能使用。連上網路後會自動繼續。'){
+  let el = document.getElementById('netlock');
+  if (!on) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'netlock'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="card center"><h2>📶 ${text}</h2><button class="big" id="netretry">再試一次</button></div>`;
+  el.querySelector('#netretry').onclick = () => syncNow();
+}
+if (CLOUD) {
+  window.addEventListener('offline', () => { if (SES) netLock(true); });
+  window.addEventListener('online', () => syncNow());
+}
+
+// ----- 練習紀錄與時間 -----
+let lastTouch = Date.now();
+['pointerdown', 'keydown', 'pointermove'].forEach(ev => window.addEventListener(ev, () => { lastTouch = Date.now(); }, {passive:true}));
+setInterval(() => {
+  if (SES && !document.hidden && !document.getElementById('netlock') && Date.now() - lastTouch < 60000) api1('cl_secs:' + ukey(), api0('cl_secs:' + ukey(), 0) + 5);
+}, 5000);
+{
+  const markLocal = mark;
+  mark = function(act, acc){
+    markLocal(act, acc);
+    if (!CLOUD || !SES || S.skipped) return;
+    const fill = act === 'fill';
+    queue({page:BOOK, act, fillp:fill && S.rep ? S.rep.f : null, readp:fill && S.rep ? S.rep.r : null, miss:fill ? [...(S.miss || [])] : []});
+    syncNow();
+  };
+}
+
+// ----- 學生：我的作業（★＝翻翻卡＋填空閱讀完成就算交） -----
+const dueText = d => d.slice(5).replace('-', '/');
+const hwToday = () => { const d = new Date(Date.now() + 8*3600e3); return d.toISOString().slice(0, 10); };
+function hwBox(){
+  if (!SES) return '';
+  const list = clData(SES.cls).hw || [];
+  // 做完又過期兩週以上的不再顯示
+  const old = new Date(Date.now() - 14*86400e3).toISOString().slice(0, 10);
+  const show = list.filter(h => h.due >= old || h.pages.some(p => BOOKS[p] && !stars(p)));
+  if (!show.length) return '';
+  return `<div class="hwbox"><h3>📝 我的作業</h3>${show.map(h => {
+    const done = h.pages.filter(p => stars(p) > 0).length, all = done === h.pages.length;
+    return `<div class="hwitem ${all ? 'ok' : h.due < hwToday() ? 'late' : ''}"><b>${all ? '✅ 完成' : h.due < hwToday() ? '⚠️ 過期未完成' : '期限 ' + dueText(h.due)}</b>（${done}/${h.pages.length}）<br>${h.pages.filter(p => BOOKS[p]).map(p => `<button class="choice" data-hw="${p}">${stars(p) ? '✅' : '▫️'} p.${p}</button>`).join('')}</div>`;
+  }).join('')}<small>每一頁做完「翻翻卡」和「填空閱讀」就算完成</small></div>`;
+}
+function hwBind(){
+  app.querySelectorAll('[data-hw]').forEach(b => b.onclick = () => {
+    const id = b.dataset.hw;
+    if (!isOpen(id)) return alert('這本書老師還沒開放喔！');
+    setBook(id); bookScreen(); window.scrollTo(0, 0);
+  });
+}
+
+// ----- 老師：指派作業 -----
+function hwScreen(c){
+  stop();
+  const d = new Date(Date.now() + 8*3600e3 + 7*86400e3).toISOString().slice(0, 10);
+  app.innerHTML = `<div class="card wsui"><h1>📝 ${esc(c.id)} 指派作業</h1><p id="hwmsg" class="big-msg"></p>
+    <h3>1. 勾選頁數</h3>${Object.entries(ZONES).map(([L, ids]) => `<p><b>${L}</b> ${ids.map(id => `<label class="tag"><input type="checkbox" data-p="${id}"> p.${id}</label>`).join(' ')}</p>`).join('')}
+    <h3>2. 截止日期</h3><p><input type="date" id="due" value="${d}" min="${hwToday()}"></p>
+    <button class="big" id="give">指派給 ${esc(c.id)}</button>
+    <h3>目前的作業</h3><div id="hwl">讀取中…</div>
+    <button class="choice" id="hwback">◀ 回老師專區</button></div>`;
+  window.scrollTo(0, 0);
+  $('hwback').onclick = () => teacher();
+  const g = gen;
+  const list = () => call('treport', {t:TT, cls:c.id}).then(j => {
+    if (g !== gen) return;
+    $('hwl').innerHTML = j.hw.map(h => `<p><b>${dueText(h.due)} 截止</b>　${h.pages.map(p => 'p.' + p).join('、')} <button class="choice" data-rm="${h.id}">刪除</button></p>`).join('') || '<p>還沒有指派作業</p>';
+    app.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => ask('刪除這項作業？學生的練習紀錄不會刪掉。', () => call('thwdel', {t:TT, id:b.dataset.rm}).then(list).catch(e => alert(say(e)))));
+  }).catch(e => { if (g === gen) $('hwl').textContent = say(e); });
+  list();
+  $('give').onclick = async () => {
+    const pages = [...app.querySelectorAll('[data-p]:checked')].map(x => x.dataset.p), due = $('due').value;
+    if (!pages.length || !due) return $('hwmsg').textContent = '請勾選頁數和截止日期。';
+    $('give').disabled = true;
+    try {
+      // 指派的頁數如果還沒開放，順便打開
+      const bits = pages.reduce((m, id) => m | 1 << IDS.indexOf(id), 0), now = c.open ^ OPEN_FLIP;
+      if ((now & bits) !== bits) { c.open = (now | bits) ^ OPEN_FLIP; await call('tclass', {t:TT, id:c.id, open:c.open}); }
+      await call('thw', {t:TT, cls:c.id, pages, due});
+      $('hwmsg').textContent = `✅ 已指派 ${pages.length} 組頁數`; app.querySelectorAll('[data-p]').forEach(x => x.checked = false); list();
+    } catch(e){ $('hwmsg').textContent = say(e); }
+    $('give').disabled = false;
+  };
+}
+
+// ----- 老師：作業情形 -----
+const fmtTime = ms => { if (!ms) return '還沒上線'; const d = new Date(ms + 8*3600e3); return `${d.getUTCMonth()+1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}`; };
+const dayOf = ms => new Date(ms + 8*3600e3).toISOString().slice(0, 10);
+function summary(s){
+  const ps = Object.entries(s.prog).filter(([id]) => BOOKS[id]);
+  const avg = k => { const v = ps.map(([, x]) => x[k]).filter(x => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
+  const miss = {}; ps.forEach(([, x]) => Object.entries(x.miss).forEach(([w, n]) => miss[w] = (miss[w] || 0) + n));
+  return {done:ps.filter(([, x]) => x.stars > 0).length, stars:ps.reduce((a, [, x]) => a + x.stars, 0), fillp:avg('fillp'), readp:avg('readp'), miss:Object.entries(miss).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([w, n]) => n > 1 ? `${w}×${n}` : w).join('、')};
+}
+function hwState(s, h){
+  const got = h.pages.filter(p => s.prog[p] && s.prog[p].stars > 0);
+  if (got.length < h.pages.length) return {t:`${h.due < hwToday() ? '未交' : '進行中'} ${got.length}/${h.pages.length}`, c:h.due < hwToday() ? 'late' : ''};
+  const last = Math.max(0, ...h.pages.map(p => s.prog[p].done || 0));
+  return last && dayOf(last) > h.due ? {t:'遲交', c:'late'} : {t:'完成', c:'ok'};
+}
+const pct = v => v == null ? '－' : v + '%';
+function reportScreen(c){
+  stop();
+  app.innerHTML = `<div class="card report"><h1>📊 ${esc(c.id)} 作業情形</h1><div id="rep">讀取中…</div><button class="choice" id="rback">◀ 回老師專區</button></div>`;
+  window.scrollTo(0, 0);
+  $('rback').onclick = () => teacher();
+  const g = gen;
+  call('treport', {t:TT, cls:c.id}).then(j => {
+    if (g !== gen) return;
+    const rows = j.students.map(s => ({s, m:summary(s)}));
+    $('rep').innerHTML = `<button class="big" id="xls">⬇ 下載 Excel 報表</button>
+      ${j.hw.length ? `<h3>指派的作業</h3><div class="scroll"><table><tr><th>學生</th>${j.hw.map(h => `<th>${dueText(h.due)} 截止<br><small>${h.pages.map(p => 'p.' + p).join(' ')}</small></th>`).join('')}</tr>
+        ${rows.map(({s}) => `<tr><td>${esc(s.n)}</td>${j.hw.map(h => { const x = hwState(s, h); return `<td class="${x.c}">${x.t}</td>`; }).join('')}</tr>`).join('')}</table></div>` : '<p>還沒有指派作業（可到「指派作業」新增）</p>'}
+      <h3>全班總表</h3><div class="scroll"><table><tr><th>學生</th><th>最後上線</th><th>練習<br>分鐘</th><th>完成<br>組數</th><th>星星</th><th>填空<br>一次對</th><th>閱讀<br>一次對</th></tr>
+      ${rows.map(({s, m}, i) => `<tr data-i="${i}" class="row ${s.off ? 'off' : ''}"><td><b>${esc(s.n)}</b>${s.off ? '（停用）' : ''} ▾</td><td>${fmtTime(s.seen)}</td><td>${Math.round(s.secs/60)}</td><td>${m.done}</td><td>${m.stars}</td><td>${pct(m.fillp)}</td><td>${pct(m.readp)}</td></tr><tr class="detail" hidden><td colspan="7"></td></tr>`).join('')}</table></div>
+      <p><small>點學生名字看每一頁和常錯的字。正確率和錯字從今天起才開始記錄。</small></p>`;
+    app.querySelectorAll('.row').forEach(tr => tr.onclick = () => {
+      const d = tr.nextElementSibling, {s, m} = rows[+tr.dataset.i];
+      d.hidden = !d.hidden;
+      d.firstElementChild.innerHTML = `<p>常錯的字：${esc(m.miss || '目前沒有紀錄')}</p>` + (Object.keys(s.prog).filter(id => BOOKS[id]).sort((a, b) => IDS.indexOf(a) - IDS.indexOf(b)).map(id => { const x = s.prog[id]; return `<p>p.${id}　${'★'.repeat(x.stars)}${'☆'.repeat(3 - x.stars)}　完成 ${x.n}/5 關　填空 ${pct(x.fillp)}　閱讀 ${pct(x.readp)}</p>`; }).join('') || '<p>還沒開始練習</p>');
+    });
+    $('xls').onclick = () => wsSave(reportXlsx(c.id, j, rows), `${c.id}_作業情形_${hwToday()}.xlsx`);
+  }).catch(e => { if (g !== gen) return; if (e.message === 'teacher') { TT = null; teacherGate(); } else $('rep').textContent = say(e); });
+}
+function reportXlsx(cls, j, rows){
+  const col = i => String.fromCharCode(65 + (i >= 26 ? Math.floor(i/26) - 1 : i)) + (i >= 26 ? String.fromCharCode(65 + i % 26) : '');
+  const sheet = data => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="40" width="16" customWidth="1"/></cols><sheetData>${data.map((r, y) => `<row r="${y+1}">${r.map((v, x) => typeof v === 'number' ? `<c r="${col(x)}${y+1}"><v>${v}</v></c>` : `<c r="${col(x)}${y+1}" t="inlineStr"><is><t xml:space="preserve">${xe(v == null ? '' : v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
+  const total = [['學生','狀態','最後上線','練習分鐘','完成組數','星星','填空一次對(%)','閱讀一次對(%)','常錯的字'], ...rows.map(({s, m}) => [s.n, s.off ? '停用' : '使用中', fmtTime(s.seen), Math.round(s.secs/60), m.done, m.stars, m.fillp, m.readp, m.miss])];
+  const pages = [['學生','頁數','星星','完成關數','填空一次對(%)','閱讀一次對(%)','錯過的字'], ...rows.flatMap(({s}) => Object.keys(s.prog).filter(id => BOOKS[id]).sort((a, b) => IDS.indexOf(a) - IDS.indexOf(b)).map(id => { const x = s.prog[id]; return [s.n, 'p.' + id, x.stars, x.n, x.fillp, x.readp, Object.keys(x.miss).join('、')]; }))];
+  const hw = [['學生', ...j.hw.map(h => `${h.due} 截止：${h.pages.map(p => 'p.' + p).join(' ')}`)], ...rows.map(({s}) => [s.n, ...j.hw.map(h => hwState(s, h).t)])];
+  const names = ['總表','各頁明細','作業'], ns = 'http://schemas.openxmlformats.org';
+  const files = [
+    ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${ns}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${names.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+    ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships"><Relationship Id="rId1" Type="${ns}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}/spreadsheetml/2006/main" xmlns:r="${ns}/officeDocument/2006/relationships"><sheets>${names.map((n, i) => `<sheet name="${n}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships">${names.map((_, i) => `<Relationship Id="rId${i+1}" Type="${ns}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}</Relationships>`],
+    ...[total, pages, hw].map((d, i) => [`xl/worksheets/sheet${i+1}.xml`, sheet(d)])
+  ];
+  return new Blob(zipStore(files), {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+
+// ----- 老師：通關碼小卡（列印裁下來發給學生） -----
+function printCodes(c){
+  let el = document.getElementById('wsprint'); if (!el) { el = document.createElement('div'); el.id = 'wsprint'; document.body.appendChild(el); }
+  const url = 'gs62095-emma.github.io/Emma/vocab/';
+  el.innerHTML = `<div class="wpage codes">${c.students.filter(s => !s.off).map(s => `<div class="codecard"><b>英檢小書 單字冒險</b><br>${url}<br>班級：<b>${esc(c.id)}</b>　名字：<b>${esc(s.n)}</b><br>個人通關碼：<b class="big">${esc(s.code)}</b><br><small>只給自己用，不要告訴別人</small></div>`).join('')}</div>`;
+  const old = document.title; document.title = c.id + '_通關碼小卡'; document.body.classList.add('printing');
+  window.addEventListener('afterprint', () => { document.title = old; document.body.classList.remove('printing'); el.innerHTML = ''; }, {once:true});
+  window.print();
+}
+
+try { const s = JSON.parse(sessionStorage.getItem('vr_ses')); if (CLOUD && s && tokens()[tkey(s.cls, s.name)]) SES = s; } catch(e){}
+if (CLOUD && SES) { netLock(true, '連線確認中…'); setTimeout(syncNow, 0); }
 if (SES) syncNow();
 hub();
 if (/^https?:/.test(location.protocol) && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
