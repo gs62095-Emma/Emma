@@ -173,6 +173,19 @@ input{font:inherit;padding:8px;border:2px solid #94a3b8;border-radius:10px;margi
 .smach{margin-right:12%}
 .twrap{--tx:11%;--ty:31.5%;--tw:78%;--th:41%}
 .tprize b{font-size:38px}.tprize img{width:42px}
+.wsui h3{margin:14px 0 4px}.wsids{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.wsids label{border:2px solid #cbd5e1;border-radius:10px;padding:6px 10px;background:#fff;font-weight:700}
+.wsbtns b{display:block;margin-top:10px}
+.wsprev{overflow:auto;border:2px dashed #cbd5e1;border-radius:10px;background:#fff}.wsprev .wpage{width:770px;zoom:.5;padding:10px}
+.wpage{color:#000;background:#fff;text-align:left;font-family:"Times New Roman","Noto Serif",serif;font-size:14pt;line-height:1.2}
+.wpage h2{font-size:14pt;text-align:center;margin:0 0 2px;color:#1f4e5a}.wpage .sub{font-size:12pt}
+.wrow{display:flex;border:1px solid #bfd3d9;margin-top:4px}.wcell{flex:1;min-width:0;padding:2px 7px;border-left:1px solid #bfd3d9}.wcell:first-child{border-left:0}
+.wcell p{margin:0 0 3px}.wcell p.hd{font-weight:700;color:#1f4e5a}.wcell p.gap{margin-top:6px}
+.wbank{display:flex;flex-wrap:wrap;background:#eaf4f6;font-size:13pt;-webkit-print-color-adjust:exact;print-color-adjust:exact;margin-bottom:5px}.wbank span{min-width:25%;padding-right:6px}
+.wrow .wcell:only-child .wbank span{min-width:14.2%}.wpage .red{color:#c00000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#wsprint{display:none}
+@media print{body.printing>*:not(#wsprint){display:none!important}body.printing{background:#fff!important;margin:0;padding:0}body.printing #wsprint{display:block}
+  #wsprint .wpage{break-after:page}#wsprint .wpage:last-child{break-after:auto}}
+@page{size:A4 landscape;margin:8mm 10mm}
 
 .shelfroom{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px 8px;background:linear-gradient(#7c4a1e,#5b3413);border-radius:18px;padding:14px 10px;margin:12px 0}
 .book{border:0;border-radius:8px 12px 12px 8px;min-height:104px;color:#fff;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;box-shadow:inset 8px 0 0 rgba(0,0,0,.22),0 6px 0 #3b220c;text-shadow:0 1px 3px rgba(0,0,0,.45)}
@@ -1487,6 +1500,192 @@ function hoopPlay(c){
   requestAnimationFrame(frame);
 }
 
+// ===== 老師專區：填空題考卷下載（Word／列印 PDF） =====
+const WS = {sel:new Set(), read:false, fmt:'docx'};
+const wsCapWord = w => w[0].toUpperCase() + w.slice(1);
+// p.1-4 照老師原本考卷的字庫順序；其他頁固定打亂（每次下載都一樣，且不會是答案順序）
+const WS_ORIG = {
+  '1-2':['active above addition A.M. add absent a activity','action actress able actually act ability actor','accident achieve address abroad accept across about'],
+  '3-4':['age adopt admit advertisement admire adult afraid','affect advise affair agree advice against advantage','AIDS ahead again aid ago advance']
+};
+function wsBank(id, pi, words){
+  const o = WS_ORIG[id] && WS_ORIG[id][pi].split(' ');
+  if (o && o.length === words.length && words.every(w => o.includes(w))) return o;
+  let h = [...(id + ':' + pi)].reduce((a, c) => (a*31 + c.charCodeAt(0)) >>> 0, 7);
+  const rnd = () => (h = (h*1664525 + 1013904223) >>> 0) / 4294967296, bank = words.slice();
+  do { for (let i = bank.length - 1; i > 0; i--) { const j = Math.floor(rnd()*(i + 1)); [bank[i], bank[j]] = [bank[j], bank[i]]; } }
+  while (bank.filter((w, i) => w === words[i]).length > 2);
+  return bank;
+}
+// 一組頁數 → 三篇文章、字庫、題號、閱讀題
+function wsData(id){
+  const b = BOOKS[id];
+  let n = 0;
+  const parts = b.parts.map((pt, pi) => {
+    const bank = wsBank(id, pi, pt.words);
+    const paras = [], keys = [];
+    b.pass.reduce((sec, s) => {
+      const now = s.sec != null ? s.sec : sec;
+      if (now === pi) paras.push(s.p.map(x => {
+        if (typeof x === 'string') return x;
+        const L = String.fromCharCode(65 + bank.indexOf(x.b)); n++;
+        keys.push({n, L, w:x.b});
+        return {n, L, w: x.cap ? wsCapWord(x.b) : x.b};
+      }));
+      return now;
+    }, 0);
+    const size = Math.ceil(paras.length/3), grouped = [];   // 跟原考卷一樣併成三段
+    paras.forEach((p, i) => { if (i % size === 0) grouped.push([]); const g = grouped[grouped.length - 1]; if (g.length) g.push(' '); g.push(...p); });
+    return {title:pt.title, bank:bank.map((w, i) => `${String.fromCharCode(65 + i)}. ${w}`), paras:grouped, keys, qs:b.q.slice(pi*3, pi*3 + 3).map((q, i) => ({no:pi*3 + i + 1, q:q.q, c:q.c, a:q.a}))};
+  });
+  return {id, parts, total:n};
+}
+// 版面描述：每一頁是 {title, sub[], rows:[[cell, cell], [cell]]}，cell 是段落清單；段落＝{runs:[{t,b,red}], head, shade, bank}
+const R = (t, o = {}) => Object.assign({t}, o);
+const P = (runs, o = {}) => Object.assign({runs:Array.isArray(runs) ? runs : [R(runs)]}, o);
+function wsStudent(d, filled){
+  const cell = pt => [
+    P([R(pt.title, {b:1})], {head:1}),
+    P([R('WORD BANK', {b:1})], {head:1}),
+    P('', {bank:pt.bank}),
+    ...pt.paras.map(s => P(s.map(x => typeof x === 'string' ? R(x) : filled ? R(`(${x.n}) ${x.w}`, {b:1, red:1, u:1}) : R(`(${x.n}) __________`))))
+  ];
+  return {
+    title: `英檢小書 A p.${d.id} 填空題${filled ? ' — 解答版' : ''}`,
+    sub: [filled ? `Answer Key　|　${d.total} questions` : 'Class: ____________　　Name: ____________________　　Date: ______________',
+          'Directions: Read each story. Choose from its Word Bank and write the letter in each blank. Use each word once.'],
+    rows: [[cell(d.parts[0]), cell(d.parts[1])], [cell(d.parts[2])]]
+  };
+}
+function wsReading(d, filled){
+  return {
+    title: `英檢小書 A p.${d.id} 閱讀題${filled ? ' — 解答版' : ''}`,
+    sub: [filled ? 'Answer Key' : 'Class: ____________　　Name: ____________________　　Date: ______________', 'Directions: Choose the best answer.'],
+    rows: [d.parts.map(pt => [P([R(pt.title, {b:1})], {head:1}), ...pt.qs.flatMap(q => [
+      P([R(`${filled ? '' : '(　　) '}${q.no}. ${q.q}`, {b:1})], {gap:1}),
+      ...q.c.map((c, i) => P([R(`(${'ABC'[i]}) ${c}`, filled && i === q.a ? {b:1, red:1} : {})]))
+    ])])]
+  };
+}
+function wsList(d, read){
+  const cell = pt => [P([R(pt.title, {b:1})], {head:1}),
+    ...pt.keys.map(k => P([R(`${String(k.n).padStart(2, '0')}.  ${k.L}.  ${k.w}`, {b:1})])),
+    ...(read ? [P([R('閱讀題', {b:1})], {head:1, gap:1}), P([R(pt.qs.map(q => `${q.no}. ${'ABC'[q.a]}`).join('　　'), {b:1})])] : [])];
+  return {title:`英檢小書 A p.${d.id} 答案列表`, sub:[`Answer Key　|　${d.total} questions　|　Each correct answer = 1 point`], rows:[d.parts.map(cell)]};
+}
+function wsPages(ids, read, answer){
+  const ds = ids.map(wsData);
+  if (!answer) return ds.flatMap(d => [wsStudent(d), ...(read ? [wsReading(d)] : [])]);
+  return [...ds.map(d => wsList(d, read)), ...ds.flatMap(d => [wsStudent(d, true), ...(read ? [wsReading(d, true)] : [])])];
+}
+
+// ---------- 預覽／列印 ----------
+function wsHTML(pages){
+  const run = r => { let t = esc(r.t); if (r.u) t = `<u>${t}</u>`; if (r.b) t = `<b>${t}</b>`; return r.red ? `<span class="red">${t}</span>` : t; };
+  const para = p => p.bank ? `<div class="wbank">${p.bank.map(w => `<span>${esc(w)}</span>`).join('')}</div>`
+    : `<p class="${p.head ? 'hd' : ''} ${p.gap ? 'gap' : ''}">${p.runs.map(run).join('')}</p>`;
+  return pages.map(pg => `<div class="wpage"><h2>${esc(pg.title)}</h2>${pg.sub.map(s => `<div class="sub">${esc(s)}</div>`).join('')}
+    ${pg.rows.map(r => `<div class="wrow">${r.map(c => `<div class="wcell">${c.map(para).join('')}</div>`).join('')}</div>`).join('')}</div>`).join('');
+}
+
+// ---------- Word（.docx） ----------
+const xe = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function wsXML(pages){
+  const W = 15704;                                             // 可用寬度（twips）
+  const run = (r, sz) => `<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="新細明體"/>${r.b ? '<w:b/>' : ''}${r.red ? '<w:color w:val="C00000"/>' : ''}${r.u ? '<w:u w:val="single"/>' : ''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${xe(r.t)}</w:t></w:r>`;
+  const para = (runs, o = {}, sz = 28) => `<w:p><w:pPr>${o.brk ? '<w:pageBreakBefore/>' : ''}${o.tabs ? `<w:tabs>${o.tabs.map(t => `<w:tab w:val="left" w:pos="${t}"/>`).join('')}</w:tabs>` : ''}${o.shade ? '<w:shd w:val="clear" w:color="auto" w:fill="EAF4F6"/>' : ''}<w:spacing w:before="${o.gap ? 80 : 0}" w:after="0" w:line="228" w:lineRule="auto"/>${o.center ? '<w:jc w:val="center"/>' : ''}</w:pPr>${runs.map(r => run(r, sz)).join('')}</w:p>`;
+  const tab = () => '<w:r><w:tab/></w:r>';
+  const cellXML = (c, width, span) => {
+    const inner = c.map(p => {
+      if (!p.bank) return para(p.runs.map(r => p.head ? Object.assign({}, r, {b:1}) : r), {gap:p.gap});
+      const cols = width > W*.6 ? 7 : width > W*.4 ? 4 : 3, step = Math.floor((width - 200)/cols), out = [];
+      for (let i = 0; i < p.bank.length; i += cols) out.push(para([], {shade:1, tabs:Array.from({length:cols - 1}, (_, k) => step*(k + 1))}).replace('</w:p>', p.bank.slice(i, i + cols).map((w, k) => (k ? tab() : '') + run(R(w), 26)).join('') + '</w:p>'));
+      return out.join('');
+    }).join('');
+    return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>${span ? `<w:gridSpan w:val="${span}"/>` : ''}</w:tcPr>${inner || '<w:p/>'}</w:tc>`;
+  };
+  const border = ['top','left','bottom','right','insideH','insideV'].map(s => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="BFD3D9"/>`).join('');
+  const body = pages.map((pg, i) => {
+    const cols = Math.max(...pg.rows.map(r => r.length)), cw = Math.floor(W/cols);
+    const table = `<w:tbl><w:tblPr><w:tblW w:w="${cw*cols}" w:type="dxa"/><w:tblBorders>${border}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${`<w:gridCol w:w="${cw}"/>`.repeat(cols)}</w:tblGrid>${pg.rows.map(r => `<w:tr><w:trPr><w:cantSplit/></w:trPr>${r.map(c => r.length === 1 && cols > 1 ? cellXML(c, cw*cols, cols) : cellXML(c, cw)).join('')}</w:tr>`).join('')}</w:tbl>`;
+    return para([R(pg.title, {b:1})], {center:1, brk:i > 0}, 28) + pg.sub.map(s => para([R(s)], {}, 24)).join('') + table;
+  }).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p><w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="454" w:right="567" w:bottom="397" w:left="567" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+}
+// 不壓縮的 zip
+function zipStore(files){
+  const T = [...Array(256)].map((_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+  const crc = a => { let c = -1; for (const b of a) c = T[(c ^ b) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; };
+  const enc = new TextEncoder(), parts = [], central = [];
+  const u = (size, ...fields) => { const v = new DataView(new ArrayBuffer(size)); let o = 0; for (const [n, val] of fields) { n === 2 ? v.setUint16(o, val, true) : v.setUint32(o, val, true); o += n; } return new Uint8Array(v.buffer); };
+  let off = 0;
+  for (const [name, text] of files) {
+    const nm = enc.encode(name), data = enc.encode(text), c = crc(data);
+    const head = u(30, [4,0x04034b50],[2,20],[2,0],[2,0],[2,0],[2,0x21],[4,c],[4,data.length],[4,data.length],[2,nm.length],[2,0]);
+    central.push(u(46, [4,0x02014b50],[2,20],[2,20],[2,0],[2,0],[2,0],[2,0x21],[4,c],[4,data.length],[4,data.length],[2,nm.length],[2,0],[2,0],[2,0],[2,0],[4,0],[4,off]), nm);
+    parts.push(head, nm, data); off += head.length + nm.length + data.length;
+  }
+  const size = central.reduce((s, a) => s + a.length, 0);
+  return [...parts, ...central, u(22, [4,0x06054b50],[2,0],[2,0],[2,files.length],[2,files.length],[4,size],[4,off],[2,0])];
+}
+function wsDocx(pages){
+  return new Blob(zipStore([
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
+    ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+    ['word/document.xml', wsXML(pages)]
+  ]), {type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}
+function wsSave(blob, name){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+const wsName = ids => `英檢小書A_${ids.length === 1 ? 'p' + ids[0] : ids.length === IDS.length ? 'p1-26全部' : 'p' + ids[0] + '等' + ids.length + '組'}`;
+
+// ---------- 畫面 ----------
+function wsScreen(back){
+  stop();
+  const picked = () => IDS.filter(id => WS.sel.has(id));
+  app.innerHTML = `<div class="card wsui"><h1>📄 填空題下載</h1>
+    <h3>1. 勾選頁數</h3>
+    <p><button class="choice" data-g="A">整個 A（p.1-12）</button><button class="choice" data-g="B">整個 B（p.13-26）</button><button class="choice" data-g="all">全部 p.1-26</button><button class="choice" data-g="none">清除</button></p>
+    <p class="wsids">${IDS.map(id => `<label><input type="checkbox" data-id="${id}" ${WS.sel.has(id) ? 'checked' : ''}> p.${id}</label>`).join('')}</p>
+    <h3>2. 內容</h3>
+    <p><label><input type="checkbox" id="wsread" ${WS.read ? 'checked' : ''}> 加上閱讀題（每組頁數多一張）</label></p>
+    <button class="big" id="wsgen">生成考卷</button>
+    <div id="wsout"></div>
+    <button class="choice" id="wsback">◀ 回老師專區</button></div>`;
+  const boxes = [...app.querySelectorAll('[data-id]')];
+  const reset = () => { $('wsout').innerHTML = ''; };
+  boxes.forEach(b => b.onchange = () => { b.checked ? WS.sel.add(b.dataset.id) : WS.sel.delete(b.dataset.id); reset(); });
+  app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
+    const g = b.dataset.g; WS.sel = new Set(g === 'all' ? IDS : g === 'none' ? [] : ZONES[g]);
+    boxes.forEach(x => x.checked = WS.sel.has(x.dataset.id)); reset();
+  });
+  $('wsread').onchange = e => { WS.read = e.target.checked; reset(); };
+  $('wsback').onclick = back;
+  $('wsgen').onclick = () => {
+    const ids = picked();
+    if (!ids.length) { $('wsout').innerHTML = '<p class="big-msg">請先勾選頁數。</p>'; return; }
+    const read = WS.read, stu = wsPages(ids, read, false), ans = wsPages(ids, read, true);
+    $('wsout').innerHTML = `<p class="big-msg">✅ 已生成：${ids.map(i => 'p.' + i).join('、')}${read ? '（含閱讀題）' : ''}</p>
+      <div class="wsbtns"><b>學生版（${stu.length} 頁）</b><button class="big" id="sd">⬇ 下載 Word</button><button class="big" id="sp">🖨 列印／存 PDF</button>
+      <b>解答版（${ans.length} 頁）</b><button class="big" id="ad">⬇ 下載 Word</button><button class="big" id="ap">🖨 列印／存 PDF</button></div>
+      <p><small>PDF：按「列印」後，目的地選「另存為 PDF」，紙張 A4 橫向。</small></p>
+      <h3>預覽（學生版第 1 頁）</h3><div class="wsprev">${wsHTML(stu.slice(0, 1))}</div>`;
+    const print = (pages, name) => {
+      let el = $('wsprint'); if (!el) { el = document.createElement('div'); el.id = 'wsprint'; document.body.appendChild(el); }
+      el.innerHTML = wsHTML(pages);
+      const old = document.title; document.title = name; document.body.classList.add('printing');
+      window.addEventListener('afterprint', () => { document.title = old; document.body.classList.remove('printing'); el.innerHTML = ''; }, {once:true});
+      window.print();
+    };
+    $('sd').onclick = () => wsSave(wsDocx(stu), wsName(ids) + '_學生版.docx');
+    $('ad').onclick = () => wsSave(wsDocx(ans), wsName(ids) + '_解答版.docx');
+    $('sp').onclick = () => print(stu, wsName(ids) + '_學生版');
+    $('ap').onclick = () => print(ans, wsName(ids) + '_解答版');
+  };
+}
+
 // ===== 7 款隨機小遊戲（免費玩，只會加分）=====
 const MINI = { open:false };
 const due = () => store.get('mini', {c:0, next:6 + Math.floor(Math.random()*5)});
@@ -1684,6 +1883,7 @@ function teacher(msg = ''){
   if (TT) syncRoster();
   const c = cls(), nd = needs(c.stage);
   app.innerHTML = `<div class="card"><h1>👩‍🏫 老師專區</h1><p class="big-msg">${msg}</p>
+    <button class="big" id="wsbtn">📄 填空題題目＋解答下載</button>
     <div id="tclasses"></div>
     <h2>${TT && TCLS ? esc(TCLS) + ' 的' : ''}金幣與存錢筒</h2>
     <h3>1. 輸入學生的領取碼</h3>
@@ -1704,6 +1904,7 @@ function teacher(msg = ''){
     <p><small>最近紀錄：${c.log.slice(-8).reverse().map(esc).join('｜') || '無'}</small></p>
     <button class="big" id="home">回大廳</button></div>`;
   if (TT) classPanel();
+  $('wsbtn').onclick = () => wsScreen(() => teacher());
   $('home').onclick = () => { TT = null; TCLS = null; hub(); };
   $('bank').onclick = () => openBank(() => teacher());
   $('redeem').onclick = () => {
