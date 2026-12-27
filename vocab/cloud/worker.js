@@ -94,7 +94,8 @@ const ACT = {
   async join(db, b, ip) {
     const fail = await guard(db, ip, 60), c = await getClass(db, b.cls), key = lc(b.name);
     const p = c && await getPin(db, c.id, key);
-    if (!p || String(b.code || '').trim().toUpperCase() !== p.code) { await fail(); bad('code'); }
+    const mine = p && await guard(db, 'acct:' + c.id + '|' + key, 20);   // 通關碼可能很短，同一個帳號猜太多次先擋
+    if (!p || String(b.code || '').normalize('NFKC').trim().toUpperCase() !== p.code) { await fail(); if (mine) await mine(); bad('code'); }
     if (p.off) bad('off');
     return { token: await stuToken(db, c.id, key, p.code) };
   },
@@ -203,6 +204,26 @@ const ACT = {
     if (b.newcode) await db.prepare('UPDATE pin SET code=? WHERE cls=? AND key=?').bind(rnd(), cls, key).run();
     return {};
   },
+  // 老師自訂通關碼：全部檢查通過才一起存；同班不可重複
+  async tpin(db, b) {
+    await needTeacher(db, b); await fillPins(db);
+    const cls = cleanCls(b.cls);
+    const rows = (await db.prepare('SELECT s.key, s.name, p.code FROM students s JOIN pin p ON p.cls=s.cls AND p.key=s.key WHERE s.cls=?').bind(cls).all()).results;
+    const code = new Map(rows.map(r => [r.key, r.code])), name = new Map(rows.map(r => [r.key, r.name]));
+    const changed = new Set(), errors = [];
+    for (const x of (Array.isArray(b.list) ? b.list : []).slice(0, 200)) {
+      const key = lc(x && x.n), v = String((x && x.code) || '').normalize('NFKC').trim().toUpperCase();
+      if (!code.has(key)) { errors.push({ n: cleanName(x && x.n), why: 'noname' }); continue; }
+      if (!/^[A-Z0-9]{4,12}$/.test(v)) { errors.push({ n: name.get(key), why: 'format' }); continue; }
+      if (code.get(key) !== v) { code.set(key, v); changed.add(key); }
+    }
+    const owner = new Map();
+    for (const [key, v] of code) { if (!owner.has(v)) owner.set(v, []); owner.get(v).push(key); }
+    for (const keys of owner.values()) if (keys.length > 1 && keys.some(k => changed.has(k))) errors.push({ n: keys.map(k => name.get(k)).join('、'), why: 'dup' });
+    if (errors.length) return { saved: 0, errors };
+    if (changed.size) await db.batch([...changed].map(k => db.prepare('UPDATE pin SET code=? WHERE cls=? AND key=?').bind(code.get(k), cls, k)));
+    return { saved: changed.size, errors };
+  },
   async thw(db, b) {
     await needTeacher(db, b);
     const c = await getClass(db, b.cls); if (!c) bad('bad');
@@ -249,7 +270,7 @@ let ready = false;
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
-    if (req.method !== 'POST') return J({ ok: true, name: 'vocab-sync', v: 2 });
+    if (req.method !== 'POST') return J({ ok: true, name: 'vocab-sync', v: 3 });
     try {
       if (!ready) { await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s))); ready = true; }
       const text = await req.text(); if (text.length > 3e6) return J({ ok: false, error: 'big' }, 413);

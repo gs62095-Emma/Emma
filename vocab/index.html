@@ -195,6 +195,7 @@ input{font:inherit;padding:8px;border:2px solid #94a3b8;border-radius:10px;margi
 .report th{background:#e0e7ff}.report td.ok{background:#dcfce7}.report td.late{background:#fee2e2}.report tr.off td{color:#94a3b8}.report .row{cursor:pointer}.report .detail td{text-align:left;background:#f8fafc}
 .roster>div.off{opacity:.5}.roster code{display:block;font-size:16px;font-weight:800;letter-spacing:1px}
 #wsprint .codes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0}.codecard{border:1px dashed #666;padding:10px;text-align:center;font-family:sans-serif;font-size:11pt;line-height:1.5;break-inside:avoid}.codecard b.big{font-size:20pt;letter-spacing:3px}
+.pins table{margin:0 auto;border-collapse:collapse}.pins td{padding:3px 6px}.pins td input{width:150px;margin:0;text-transform:uppercase;font-weight:800;letter-spacing:2px}.pins textarea{width:100%}
 
 .shelfroom{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px 8px;background:linear-gradient(#7c4a1e,#5b3413);border-radius:18px;padding:14px 10px;margin:12px 0}
 .book{border:0;border-radius:8px 12px 12px 8px;min-height:104px;color:#fff;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;box-shadow:inset 8px 0 0 rgba(0,0,0,.22),0 6px 0 #3b220c;text-shadow:0 1px 3px rgba(0,0,0,.45)}
@@ -2245,6 +2246,7 @@ function classPanel(){
       ${Object.entries(ZONES).map(([L, ids]) => `<p><button class="choice" data-zone="${L}">${ids.every(id => (c.open ^ OPEN_FLIP) & 1 << IDS.indexOf(id)) ? '關閉' : '開放'}整個 ${L} 區</button></p><p>${ids.map(id => `<label class="tag"><input type="checkbox" data-b="${id}" ${(c.open ^ OPEN_FLIP) & 1 << IDS.indexOf(id) ? 'checked' : ''}> p.${id}</label>`).join(' ')}</p>`).join('')}
       <p><small>勾選後學生不用輸入任何碼，約半分鐘內會自動更新。</small></p>
       <h3>學生名單</h3>
+      <button class="big" id="pinlist">🔑 通關碼清單／自訂</button>
       <button class="choice" id="pcodes">🖨 列印全班通關碼小卡</button>
       <div class="roster">${c.students.map(s => `<div class="${s.off ? 'off' : ''}">${face(c.students, s.n, 'face big')}<b>${esc(s.n)}</b><code>${esc(s.code || '')}</code><button class="choice" data-off="${esc(s.n)}">${s.off ? '恢復' : '停用'}</button><button class="choice" data-new="${esc(s.n)}">換碼</button><button class="x" data-del="${esc(s.n)}" aria-label="移除">✕</button></div>`).join('') || '<p>還沒有學生</p>'}</div>
       <p><small>停用：不能再登入，紀錄保留、可恢復。✕：名字、照片、紀錄全部刪除。換碼：舊碼和已登入的裝置立刻失效。</small></p>
@@ -2270,6 +2272,7 @@ function classPanel(){
   $('treport').onclick = () => reportScreen(c);
   $('thwbtn').onclick = () => hwScreen(c);
   $('pcodes').onclick = () => printCodes(c);
+  $('pinlist').onclick = () => codeScreen(c);
   h.querySelectorAll('[data-off]').forEach(b => b.onclick = () => { const n = b.dataset.off, off = !c.students.find(x => x.n === n).off; ask(off ? `停用 ${n}？他會立刻不能使用，紀錄保留。` : `恢復 ${n} 的使用權限？`, () => act('tstu', {cls:c.id, name:n, off}, off ? '已停用 ' + esc(n) : '已恢復 ' + esc(n))); });
   h.querySelectorAll('[data-new]').forEach(b => b.onclick = () => { const n = b.dataset.new; ask(`幫 ${n} 換一組新的通關碼？`, () => act('tstu', {cls:c.id, name:n, newcode:true}, '✅ 已換碼')); });
   $('tboard').onclick = () => boardScreen(() => teacher(), () => call('tboard', {t:TT, cls:c.id}), c.id, c.students);
@@ -2415,21 +2418,24 @@ function reportScreen(c){
     $('xls').onclick = () => wsSave(reportXlsx(c.id, j, rows), `${c.id}_作業情形_${hwToday()}.xlsx`);
   }).catch(e => { if (g !== gen) return; if (e.message === 'teacher') { TT = null; teacherGate(); } else $('rep').textContent = say(e); });
 }
-function reportXlsx(cls, j, rows){
+function xlsxBlob(names, datas){
   const col = i => String.fromCharCode(65 + (i >= 26 ? Math.floor(i/26) - 1 : i)) + (i >= 26 ? String.fromCharCode(65 + i % 26) : '');
   const sheet = data => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="40" width="16" customWidth="1"/></cols><sheetData>${data.map((r, y) => `<row r="${y+1}">${r.map((v, x) => typeof v === 'number' ? `<c r="${col(x)}${y+1}"><v>${v}</v></c>` : `<c r="${col(x)}${y+1}" t="inlineStr"><is><t xml:space="preserve">${xe(v == null ? '' : v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
-  const total = [['學生','狀態','最後上線','練習分鐘','完成組數','星星','填空一次對(%)','閱讀一次對(%)','常錯的字'], ...rows.map(({s, m}) => [s.n, s.off ? '停用' : '使用中', fmtTime(s.seen), Math.round(s.secs/60), m.done, m.stars, m.fillp, m.readp, m.miss])];
-  const pages = [['學生','頁數','星星','完成關數','填空一次對(%)','閱讀一次對(%)','錯過的字'], ...rows.flatMap(({s}) => Object.keys(s.prog).filter(id => BOOKS[id]).sort((a, b) => IDS.indexOf(a) - IDS.indexOf(b)).map(id => { const x = s.prog[id]; return [s.n, 'p.' + id, x.stars, x.n, x.fillp, x.readp, Object.keys(x.miss).join('、')]; }))];
-  const hw = [['學生', ...j.hw.map(h => `${h.due} 截止：${h.pages.map(p => 'p.' + p).join(' ')}`)], ...rows.map(({s}) => [s.n, ...j.hw.map(h => hwState(s, h).t)])];
-  const names = ['總表','各頁明細','作業'], ns = 'http://schemas.openxmlformats.org';
+  const ns = 'http://schemas.openxmlformats.org';
   const files = [
     ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${ns}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${names.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
     ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships"><Relationship Id="rId1" Type="${ns}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
     ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}/spreadsheetml/2006/main" xmlns:r="${ns}/officeDocument/2006/relationships"><sheets>${names.map((n, i) => `<sheet name="${n}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
     ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships">${names.map((_, i) => `<Relationship Id="rId${i+1}" Type="${ns}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}</Relationships>`],
-    ...[total, pages, hw].map((d, i) => [`xl/worksheets/sheet${i+1}.xml`, sheet(d)])
+    ...datas.map((d, i) => [`xl/worksheets/sheet${i+1}.xml`, sheet(d)])
   ];
   return new Blob(zipStore(files), {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function reportXlsx(cls, j, rows){
+  const total = [['學生','狀態','最後上線','練習分鐘','完成組數','星星','填空一次對(%)','閱讀一次對(%)','常錯的字'], ...rows.map(({s, m}) => [s.n, s.off ? '停用' : '使用中', fmtTime(s.seen), Math.round(s.secs/60), m.done, m.stars, m.fillp, m.readp, m.miss])];
+  const pages = [['學生','頁數','星星','完成關數','填空一次對(%)','閱讀一次對(%)','錯過的字'], ...rows.flatMap(({s}) => Object.keys(s.prog).filter(id => BOOKS[id]).sort((a, b) => IDS.indexOf(a) - IDS.indexOf(b)).map(id => { const x = s.prog[id]; return [s.n, 'p.' + id, x.stars, x.n, x.fillp, x.readp, Object.keys(x.miss).join('、')]; }))];
+  const hw = [['學生', ...j.hw.map(h => `${h.due} 截止：${h.pages.map(p => 'p.' + p).join(' ')}`)], ...rows.map(({s}) => [s.n, ...j.hw.map(h => hwState(s, h).t)])];
+  return xlsxBlob(['總表','各頁明細','作業'], [total, pages, hw]);
 }
 
 // ----- 老師：通關碼小卡（列印裁下來發給學生） -----
@@ -2440,6 +2446,49 @@ function printCodes(c){
   const old = document.title; document.title = c.id + '_通關碼小卡'; document.body.classList.add('printing');
   window.addEventListener('afterprint', () => { document.title = old; document.body.classList.remove('printing'); el.innerHTML = ''; }, {once:true});
   window.print();
+}
+
+// ----- 老師：通關碼清單（一位一位改，或整班貼上） -----
+const PINERR = {noname:'名單裡沒有這個名字', format:'通關碼要 4～12 個英文或數字', dup:'通關碼重複了'};
+const pinNorm = v => String(v || '').normalize('NFKC').trim().toUpperCase();
+function codeScreen(c, msg = ''){
+  stop();
+  app.innerHTML = `<div class="card wsui pins"><h1>🔑 ${esc(c.id)} 通關碼清單</h1><p id="pmsg" class="big-msg">${msg}</p>
+    <p><small>至少 4 個英文或數字，不分大小寫，同班不能重複。按「儲存」後才生效；改過的學生要用新碼重新登入。<br>不要用座號或生日，同學猜得到就能冒名登入。</small></p>
+    <table>${c.students.map((s, i) => `<tr><td>${esc(s.n)}${s.off ? '（停用）' : ''}</td><td><input data-pin="${i}" value="${esc(s.code || '')}" maxlength="12" autocomplete="off" autocapitalize="characters"></td></tr>`).join('') || '<tr><td>還沒有學生</td></tr>'}</table>
+    <h3>整班貼上</h3><p><textarea id="plist" rows="5" placeholder="一行一位：名字 通關碼&#10;Amy sun123&#10;Ben star88"></textarea></p>
+    <button class="choice" id="pfill">⬆ 填到上面的表格</button>
+    <button class="big" id="psave">💾 儲存通關碼</button>
+    <button class="choice" id="pxls">⬇ 下載清單（Excel）</button><button class="choice" id="pcard">🖨 列印小卡</button>
+    <button class="choice" id="pback">◀ 回老師專區</button></div>`;
+  window.scrollTo(0, 0);
+  const inputs = [...app.querySelectorAll('[data-pin]')];
+  const dirty = () => inputs.filter((x, i) => pinNorm(x.value) !== (c.students[i].code || ''));
+  const need = () => { if (!dirty().length) return false; $('pmsg').textContent = '有還沒儲存的修改，請先按「儲存通關碼」。'; window.scrollTo(0, 0); return true; };
+  $('pback').onclick = () => dirty().length ? ask('有還沒儲存的修改，確定離開？', () => teacher()) : teacher();
+  $('pfill').onclick = () => {
+    const miss = []; let n = 0;
+    $('plist').value.split(/\n/).map(l => l.trim()).filter(Boolean).forEach(l => {
+      const m = l.match(/^(.*?)[\s,，、:：]+([^\s,，、:：]+)$/);
+      const i = m ? c.students.findIndex(s => s.n.toLowerCase() === m[1].trim().replace(/\s+/g, ' ').toLowerCase()) : -1;
+      if (i < 0) miss.push(l); else { inputs[i].value = pinNorm(m[2]); n++; }
+    });
+    $('pmsg').textContent = `已填入 ${n} 位，按「儲存通關碼」才會生效。` + (miss.length ? `　對不上的：${miss.join('／')}` : '');
+    window.scrollTo(0, 0);
+  };
+  $('psave').onclick = async () => {
+    const list = c.students.map((s, i) => ({n:s.n, code:inputs[i].value})).filter((x, i) => pinNorm(x.code) !== (c.students[i].code || ''));
+    if (!list.length) return $('pmsg').textContent = '沒有要儲存的修改。';
+    $('psave').disabled = true;
+    try {
+      const j = await call('tpin', {t:TT, cls:c.id, list});
+      if (j.errors.length) { $('pmsg').textContent = '沒有儲存。' + j.errors.map(e => `${e.n}：${PINERR[e.why]}`).join('；'); $('psave').disabled = false; window.scrollTo(0, 0); return; }
+      list.forEach(x => { c.students.find(s => s.n === x.n).code = pinNorm(x.code); });
+      codeScreen(c, `✅ 已儲存 ${j.saved} 位的通關碼`);
+    } catch(e){ if (e.message === 'teacher') { TT = null; teacherGate(); } else { $('pmsg').textContent = say(e); $('psave').disabled = false; } }
+  };
+  $('pxls').onclick = () => { if (!need()) wsSave(xlsxBlob(['通關碼'], [[['班級','名字','通關碼','狀態'], ...c.students.map(s => [c.id, s.n, s.code || '', s.off ? '停用' : '使用中'])]]), `${c.id}_通關碼清單.xlsx`); };
+  $('pcard').onclick = () => { if (!need()) printCodes(c); };
 }
 
 try { const s = JSON.parse(sessionStorage.getItem('vr_ses')); if (CLOUD && s && tokens()[tkey(s.cls, s.name)]) SES = s; } catch(e){}
