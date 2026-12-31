@@ -71,7 +71,7 @@ function mgInvite(){
     <div class="mg-btns"><button class="btn go big" id="mgOk" type="button">OK</button></div></div>`;
     $("#mgOk").onclick=()=>mgPlay(ov,st)};
   draw();sfx.fan();
-  tid=setInterval(()=>{if(stopped)return;left--;if(left<=0){go();return}sfx.tick();draw()},1000);
+  tid=setInterval(()=>{if(!ov.isConnected){clearInterval(tid);return}if(stopped)return;left--;if(left<=0){go();return}sfx.tick();draw()},1000);
 }
 function mgPlay(ov,st){
   const W=1280,H=720,GY=600,T=60,SEC=mgSeconds();let LEN=11000;
@@ -84,7 +84,7 @@ function mgPlay(ov,st){
   const PN=["stand","walkA","walkB","jump"],BP={};
   for(const f of ["small","big","fire"])for(const q of PN){const im=new Image();im.onload=()=>{BP[f+q]=im};im.src=assetUrl("img/mg-p-"+f+"-"+q+".webp")}
   const BPOK=()=>["small","big","fire"].every(f=>PN.every(q=>BP[f+q]));
-  let FACE=null;{const nm=(st.name||"").toLowerCase().replace(/[^a-z0-9]/g,"");if(nm){const cl=(st.cls||"").toLowerCase().replace(/[^a-z0-9]/g,"");const ld=(u,fb)=>{const im=new Image();im.onload=()=>{FACE=im};if(fb)im.onerror=fb;im.src=assetUrl(u)};const base=()=>ld("img/mg-face-"+nm+".webp");if(cl&&cl!=="gh07")ld("img/mg-face-"+cl+"-"+nm+".webp",base);else base()}}
+  let FACE=null;if(st.img){const im=new Image();im.onload=()=>{FACE=im};im.src=blobUrl(st.img)}else{const nm=(st.name||"").toLowerCase().replace(/[^a-z0-9]/g,"");if(nm){const cl=(st.cls||"").toLowerCase().replace(/[^a-z0-9]/g,"");const ld=(u,fb)=>{const im=new Image();im.onload=()=>{FACE=im};if(fb)im.onerror=fb;im.src=assetUrl(u)};const base=()=>ld("img/mg-face-"+nm+".webp");if(cl&&cl!=="gh07")ld("img/mg-face-"+cl+"-"+nm+".webp",base);else base()}}
   let walkPh=0,shake=0,wasOn=true,lastVy=0;
   const SC={},SNAMES=["cloudBig","cloudSmall","bush1","bushes3","treeApple","treePine","flowers","sign","rainbow","house","fence","sun"];
   for(const n of SNAMES){const im=new Image();im.onload=()=>{SC[n]=im};im.src=assetUrl("img/mg-s-"+n+".webp")}
