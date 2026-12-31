@@ -1,0 +1,9 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>透明小鹿存錢筒 試玩</title>
+<link rel="stylesheet" href="clearpiggy.css"><body style="margin:0;background:#fff4f8;font-family:system-ui;padding:16px">
+<div id="p"></div><div style="text-align:center"><button id="a" style="font-size:22px">存 8 枚</button> <button id="c" style="font-size:22px">換顏色</button> <button id="d" style="font-size:22px">解鎖全部服裝</button></div><div id="pk"></div>
+<script src="clearpiggy.js"></script><script>
+let st={bs:3,cl:0};
+ClearPiggy.init({base:"",goal:350,state:()=>st,onWear:w=>document.title="wear:"+w.join(",")});
+const pg=ClearPiggy.mount(p,{color:"pink",total:120,wear:[]});
+a.onclick=()=>pg.deposit(8);c.onclick=()=>ClearPiggy.pickColor(pk,"pink",x=>pg.setColor(x));d.onclick=()=>{st={bs:9,cl:9}};
+</script></html>
