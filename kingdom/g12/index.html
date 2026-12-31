@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant-TW">
-<head><script src="../kg.js"></script><script src="../mathkey.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script><script src="../kart.js"></script>
+<head><script src="../kg.js"></script><script src="../mathkey.js"></script><script src="../cloud/sync-config.js"></script><script src="../cloud/sync.js"></script><script src="../racer.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
@@ -2691,6 +2691,18 @@ function renderEnd() {
   <div class="row c" style="margin-top:1rem">${e.win && nx && s.kind !== 'review' ? `<button class="btn gold" data-act="play" data-id="${nx.id}">下一關 ▶</button>` : ''}${e.win && s.kind !== 'review' ? (s.kartDone ? `<button class="btn ghost" disabled>🏎️ 卡丁車已玩（+${s.kartDone} 枚）</button>` : `<button class="btn" data-act="kart">🏎️ 玩 1 分鐘卡丁車賺金幣</button>`) : ''}<button class="btn teal" data-act="again">${e.win ? '再玩一次' : '再挑戰'}</button><button class="btn" data-act="map">回地圖</button><button class="btn ghost" style="color:var(--ink);border-color:var(--ink2)" data-act="shop">去商店</button></div></div></div>`;
 }
 
+/* ---------- 賽車題目（照該關科目） ---------- */
+function raceQ(boss) {
+  const R3 = (ans, mk) => { const set = new Set([ans]); let g = 0; while (set.size < 3 && g++ < 50) set.add(mk()); const o = shuffle([...set]); return o; };
+  const g = +S.grade || 1;
+  if (S.subj !== 'math') { try { const b = curBook(), cs = Object.values(b.chars).filter(c => c && c.c && c.zy); if (cs.length >= 3) { const c = pick(cs), o = R3(c.zy, () => pick(cs).zy); return { t: '「' + c.c + '」的注音是？', opts: o, ans: o.indexOf(c.zy) }; } } catch (e) {} }
+  let t, ans;
+  if (g >= 2 && Math.random() < .5) { const a = rnd(8) + 2, b2 = rnd(8) + 2; t = a + ' × ' + b2 + ' ＝ ？'; ans = a * b2; }
+  else if (g >= 2) { const a = rnd(60) + 20, b2 = rnd(19) + 1; if (Math.random() < .5) { t = a + ' ＋ ' + b2 + ' ＝ ？'; ans = a + b2; } else { t = a + ' － ' + b2 + ' ＝ ？'; ans = a - b2; } }
+  else { const a = rnd(9) + 1, b2 = rnd(9) + 1; if (Math.random() < .5) { t = a + ' ＋ ' + b2 + ' ＝ ？'; ans = a + b2; } else { const hi = Math.max(a, b2), lo = Math.min(a, b2); t = hi + ' － ' + lo + ' ＝ ？'; ans = hi - lo; } }
+  const o = R3(ans, () => ans + (rnd(7) - 3) || ans + 4).map(String); return { t, opts: o, ans: o.indexOf(String(ans)) };
+}
+
 /* ---------- 商店 ---------- */
 S.got = null; S.claw = null;
 function renderShop() {
@@ -2807,7 +2819,7 @@ const ACT = {
   play(el) { const b = curBook(), st = stageById(b, el.dataset.id); if (st) { S.lastStage = st; sessStart(st); } },
   review() { const st = { id: 'review', kind: 'review' }; S.lastStage = st; sessStart(st); },
   again() { if (S.lastStage) sessStart(S.lastStage); },
-  kart() { const sx = S.sess; if (!sx || sx.kartDone || !window.GKart) return; const gk = docKey(); GKart.play((bonus, eaten, quit) => { if (quit || docKey() !== gk) { render(); return; } const d = D(); if (bonus > 0) { coinAdd(d, bonus); gmPut(d); } sx.kartDone = bonus; sx.coin = (sx.coin || 0) + bonus; render(); }); },
+  kart() { const sx = S.sess; if (!sx || sx.kartDone || !window.GRace) return; const gk = docKey(); GRace.play({ question: raceQ, done: (bonus, info, quit) => { if (quit || docKey() !== gk) { render(); return; } const d = D(); if (bonus > 0) { coinAdd(d, bonus); gmPut(d); } sx.kartDone = bonus; sx.coin = (sx.coin || 0) + bonus; render(); } }); },
   quit() { try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} clearTimeout(S.sess && S.sess.timer); S.sess = null; S.view = 'map'; render(); },
   ans(el) { const s = S.sess; if (!s || s.ans || s.phase !== 'question') return; if (s.q.mathq && !mCur()) return; const i = +el.dataset.i; if (!Number.isInteger(i) || i < 0 || i >= s.q.opts.length || (s.gone || []).includes(i)) return; s.pick = i; result(i === s.q.ans); },
   next, cardok: cardOk, hint,
