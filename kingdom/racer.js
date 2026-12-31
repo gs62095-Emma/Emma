@@ -44,7 +44,7 @@ function play(opts) {
 #raceov canvas{width:100%;height:100%;display:block}
 #raceov .top{position:absolute;top:8px;left:8px;right:8px;display:flex;gap:6px;justify-content:space-between;pointer-events:none;font-weight:800}
 #raceov .chip{background:rgba(255,255,255,.92);color:#4A2C3F;border-radius:999px;padding:3px 12px;font-size:18px}
-#raceov .rw{container-type:inline-size}#raceov .q{position:absolute;top:62px;left:8px;right:8px;text-align:center;background:rgba(255,255,255,.96);color:#4A2C3F;border-radius:18px;padding:8px 10px;font-weight:900;font-size:8.5cqw;line-height:1.25;display:none;pointer-events:none;border:5px solid #ffd447;animation:qpulse .8s ease-in-out infinite;transform-origin:50% 0}#raceov .q.near{border-color:#ff5a8a;animation-duration:.45s}@keyframes qpulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,212,71,.7)}50%{transform:scale(1.06);box-shadow:0 0 18px 6px rgba(255,212,71,.8)}}
+#raceov .rw{container-type:inline-size}#raceov .q{position:absolute;top:62px;left:8px;right:8px;text-align:center;background:rgba(255,255,255,.96);color:#4A2C3F;border-radius:18px;padding:8px 10px;font-weight:900;font-size:8.5cqw;line-height:1.25;display:none;pointer-events:none;border:5px solid #ffd447;animation:qpulse .8s ease-in-out infinite;transform-origin:50% 0}#raceov .q .ch{display:flex;gap:2cqw;margin-top:1.5cqw}#raceov .q button{flex:1;pointer-events:auto;border:0;border-radius:14px;padding:2.2cqw 0;font-size:9cqw;font-weight:900;background:#a05aff;color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.3);touch-action:manipulation;font-family:inherit}#raceov .q button.ok{background:#2fb86a}#raceov .q button.bad{background:#e5484d}#raceov .q button:disabled{opacity:1}#raceov .q.near{border-color:#ff5a8a;animation-duration:.45s}@keyframes qpulse{0%,100%{box-shadow:0 0 0 0 rgba(255,212,71,.7)}50%{box-shadow:0 0 18px 6px rgba(255,212,71,.8)}}
 #raceov .msg{position:absolute;top:44%;left:0;right:0;text-align:center;font-weight:900;font-size:9cqw;text-shadow:0 3px 0 #4A2C3F,0 0 10px #000;pointer-events:none}
 #raceov .ctl{position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:space-between;gap:6px;padding:0 8px}
 #raceov .ctl button{height:86px;border:0;border-radius:24px;font-size:40px;font-weight:900;background:rgba(160,90,255,.88);color:#fff;box-shadow:0 5px 0 rgba(0,0,0,.3);touch-action:none;user-select:none;flex:1}
@@ -97,6 +97,12 @@ function play(opts) {
   function sprite0(e, sx, sy, sc, size) { const sz = Math.max(4, sc * ROADW * W / 2 * size); ctx.font = sz + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(e, sx, sy); }
   function poly(x1, y1, w1, x2, y2, w2, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x1 - w1, y1); ctx.lineTo(x2 - w2, y2); ctx.lineTo(x2 + w2, y2); ctx.lineTo(x1 + w1, y1); ctx.closePath(); ctx.fill(); }
 
+  function pickAns(i) {
+    if (!gAhead || gAhead.g.pkL === gAhead.L) return; const g = gAhead.g, q = gAhead.q; g.pk = i; g.pkL = gAhead.L;
+    const bs = ov.querySelectorAll('#rQ button'); bs.forEach((b, j) => { b.disabled = true; if (j === q.ans) b.classList.add('ok'); else if (j === i) b.classList.add('bad'); });
+    ov.querySelector('#rQ').classList.remove('near');
+    if (i === q.ans) say('✅ 答對了！', 1.4); else say('❌ 答案是「' + q.opts[q.ans] + '」', 2);
+  }
   function update(dt) {
     const pz = pos + PZ;
     if (cd > 0) { cd -= dt; const n = Math.ceil(cd); $('#rMsg').textContent = cd > 0 ? n : 'GO!'; msgT = .5; if (cd > 0) return; }
@@ -107,12 +113,13 @@ function play(opts) {
     px += dx * steer * .8; px -= dx * sp * base.curve * .3;
     if (!steer) px -= px * Math.min(1, dt * .9);
     edge = Math.abs(px) > .98; px = Math.max(-1, Math.min(1, px));
+    if (gAhead && gAhead.g.pkL === gAhead.L && gAhead.g.pk != null) { const q0 = gAhead.q, tl = LX[gAhead.g.pk === q0.ans ? q0.ans : gAhead.g.pk]; px += (tl - px) * Math.min(1, dt * 3.5); edge = false; }
     if (nitro >= 1) { autoN = 2.2; say('🔥 自動加速！', 1); }
     if (autoN > 0) { autoN -= dt; nitro = Math.max(0, nitro - .45 * dt); boostT = Math.max(boostT, .15); if (autoN <= 0) nitro = Math.min(nitro, .02); }
     slowT = Math.max(0, slowT - dt); boostT = Math.max(0, boostT - dt); inv = Math.max(0, inv - dt); flash = Math.max(0, flash - dt);
     let tgt = MAXS * (boostT > 0 ? 1.45 : 1) * (slowT > 0 ? .45 : 1);
     if (edge) tgt *= .88;
-    for (let k = 1; k < 70; k++) { const g = segs[(Math.floor(pz / SEG) + k) % N].items.find(i => i.t === 'gate'); if (g && g.gate.laps.includes(Math.floor((pz + k * SEG) / TL)) && g.done !== Math.floor((pz + k * SEG) / TL)) { tgt = Math.min(tgt, MAXS * (LV === 1 ? .35 : .42)); break; } }
+    for (let k = 1; k < 70; k++) { const g = segs[(Math.floor(pz / SEG) + k) % N].items.find(i => i.t === 'gate'); if (g && g.gate.laps.includes(Math.floor((pz + k * SEG) / TL)) && g.done !== Math.floor((pz + k * SEG) / TL)) { if (!(g.pkL === Math.floor((pz + k * SEG) / TL) && g.pk === getQ(g).ans)) tgt = Math.min(tgt, MAXS * (LV === 1 ? .35 : .42)); break; } }
     speed += (tgt - speed) * Math.min(1, dt * (tgt > speed ? 1.6 : 3.2));
     pos += speed * dt;
     // 物件碰撞
@@ -149,8 +156,12 @@ function play(opts) {
     // 題目提示
     let showQ = null;
     gAhead = null;
-    for (let k = 0; k < 90; k++) { const s = segs[(Math.floor(me / SEG) + k) % N]; const g = s.items.find(i => i.t === 'gate'); if (g && g.gate.laps.includes(Math.floor((me + k * SEG) / TL)) && g.done !== Math.floor((me + k * SEG) / TL)) { showQ = getQ(g); gAhead = { k, secs: (k * SEG) / Math.max(900, speed) }; const key = Math.floor((me + k * SEG) / TL) + '' + g.gate.boss; if (warned !== key) { warned = key; say('📖 題目快到了！請看題目', 2.4); } break; } }
-    const qd = $('#rQ'); if (showQ) { qd.style.display = 'block'; qd.classList.toggle('near', gAhead && gAhead.k < 45); qd.innerHTML = showQ.t + '<div style="font-size:6cqw;margin-top:2px;white-space:nowrap">左　' + showQ.opts[0] + '　｜　中　' + showQ.opts[1] + '　｜　右　' + showQ.opts[2] + '</div>'; } else qd.style.display = 'none';
+    for (let k = 0; k < 90; k++) { const s = segs[(Math.floor(me / SEG) + k) % N]; const g = s.items.find(i => i.t === 'gate'); if (g && g.gate.laps.includes(Math.floor((me + k * SEG) / TL)) && g.done !== Math.floor((me + k * SEG) / TL)) { showQ = getQ(g); gAhead = { k, g, L: Math.floor((me + k * SEG) / TL), q: showQ, secs: (k * SEG) / Math.max(900, speed) }; const key = Math.floor((me + k * SEG) / TL) + '' + g.gate.boss; if (warned !== key) { warned = key; say('📖 題目快到了！請看題目', 2.4); } break; } }
+    const qd = $('#rQ'); if (showQ) { qd.style.display = 'block'; qd.classList.toggle('near', !!(gAhead && gAhead.k < 45 && gAhead.g.pkL !== gAhead.L));
+      const qk = gAhead.L + '_' + gAhead.g.boss;
+      if (qd.dataset.k !== qk) { qd.dataset.k = qk; qd.innerHTML = '<div>' + showQ.t + '</div><div class="ch">' + showQ.opts.map((o, i) => '<button data-i="' + i + '">' + o + '</button>').join('') + '</div>';
+        qd.querySelectorAll('button').forEach(bt => { bt.onpointerdown = e => { e.preventDefault(); pickAns(+bt.dataset.i); }; }); } }
+    else { qd.style.display = 'none'; qd.dataset.k = ''; }
     if (me >= TOTAL) finish();
   }
 
@@ -215,9 +226,9 @@ function play(opts) {
 
   function finish() {
     if (over) return; over = true; cancelAnimationFrame(raf);
-    const rk = 1 + opps.filter(o => o.fin || o.z >= TOTAL).length, rp = [8, 5, 3][rk - 1], gc = Math.min(15, rp + Math.round(coins / 10));
+    const rk = 1 + opps.filter(o => o.fin || o.z >= TOTAL).length, rp = [8, 5, 3][rk - 1], gc = rp + Math.round(coins / 10);
     const e = $('#rEnd'); e.style.display = 'grid';
-    e.innerHTML = `<div><div class="b">${['🥇', '🥈', '🥉'][rk - 1]} 第 ${rk} 名</div><p style="font-size:22px">吃到 ${coins} 枚 ・名次加 ${rp} 枚${bossAsked ? (beat ? '<br>🎉 打敗魔王 +20 金幣' : '<br>魔王還沒打敗') : ''}</p><p style="font-size:26px;font-weight:900">獲得 <span style="color:#ffd447">${gc}</span> 枚遊戲金幣</p><button class="btn" id="rOk">收下金幣</button></div>`;
+    e.innerHTML = `<div><div class="b">${['🥇', '🥈', '🥉'][rk - 1]} 第 ${rk} 名</div><p style="font-size:22px">總得 ${coins} 枚 × 0.1 ＋ 名次加 ${rp} 枚${bossAsked ? (beat ? '<br>🎉 打敗魔王 +20 金幣' : '<br>魔王還沒打敗') : ''}</p><p style="font-size:26px;font-weight:900">獲得 <span style="color:#ffd447">${gc}</span> 枚遊戲金幣</p><button class="btn" id="rOk">收下金幣</button></div>`;
     $('#rOk').onclick = () => { cleanup(); done(gc, { rank: rk, coins, beat }, false); };
   }
   function cleanup() { cancelAnimationFrame(raf); document.removeEventListener('keydown', kd); document.removeEventListener('keyup', ku); document.removeEventListener('visibilitychange', vis); ov.remove(); }
