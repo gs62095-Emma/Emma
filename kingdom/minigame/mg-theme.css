@@ -3,3 +3,4 @@
 .mg-ov .btn{border:3px solid #ffd36a;background:linear-gradient(180deg,#ff6a5a,#d9402f);color:#fff;font-weight:900;font-size:1.35rem;padding:.7rem 1.5rem;border-radius:16px;cursor:pointer}
 .mg-ov .btn.ghost{background:rgba(255,255,255,.12);color:#fff;border:2px solid rgba(255,255,255,.5)}
 .mg-ov .btn.go{background:linear-gradient(180deg,#5fd36b,#2e9e3c)}
+.mg-invite .btn.ghost{background:#fff;color:#5b6b7a;border:2px solid #ffd36a}

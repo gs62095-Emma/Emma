@@ -11,7 +11,7 @@
  */
 (function(){
 "use strict";
-const H={base:"minigame/",students:[],onDone:null,view:{name:"play"},settings:{sfx:true,vol:1,miniGame:true,castMode:"",cls:""},blobUrl:u=>u};
+const H={base:"minigame/",students:[],onDone:null,onLater:null,view:{name:"play"},settings:{sfx:true,vol:1,miniGame:true,castMode:"",cls:""},blobUrl:u=>u};
 const S={set:H.settings};
 let STUDENTS=H.students;
 const VIEW=H.view;
@@ -58,7 +58,7 @@ function mgInvite(){
     <h2><b>${esc(st.name)}</b>, come to the TV!</h2><p>Starts in ${left} s. Bump blocks, grab power-ups and eat as many coins as you can!</p>
     <div class="mg-count"><i style="transform:scaleX(${left/10})"></i></div>
     <div class="mg-btns"><button class="btn go big" id="mgGo" type="button">Start</button><button class="btn ghost" id="mgSkip" type="button">Pick another student</button><button class="btn ghost" id="mgLater" type="button">Play later</button></div></div>`;
-    $("#mgGo").onclick=go;$("#mgSkip").onclick=()=>{st=mgPick(st.name);left=10;draw();sfx.pop()};$("#mgLater").onclick=()=>{stopped=true;clearInterval(tid);ov.remove();MG.due=Date.now()+2*60000}};
+    $("#mgGo").onclick=go;$("#mgSkip").onclick=()=>{st=mgPick(st.name);left=10;draw();sfx.pop()};$("#mgLater").onclick=()=>{stopped=true;clearInterval(tid);ov.remove();MG.due=Date.now()+2*60000;try{H.onLater&&H.onLater()}catch(e){console.error(e)}}};
   const fit=()=>{const p=ov.querySelector(".mg-invite");if(!p){return}p.style.zoom=1;const r=p.getBoundingClientRect(),k=Math.min(1,(innerHeight-14)/r.height,(innerWidth-14)/r.width);if(k<1)p.style.zoom=Math.max(.42,k)};
   const fitMO=new MutationObserver(fit);fitMO.observe(ov,{childList:true});window.addEventListener("resize",function rz(){if(!ov.isConnected){window.removeEventListener("resize",rz);return}fit()});
   const go=()=>{if(stopped)return;stopped=true;clearInterval(tid);help()};
@@ -708,7 +708,7 @@ async function mgTally(ov,st,coins,bonus=0,noLives=false){const units=coins+bonu
 
 
 function init(o){o=o||{};if(o.base!=null)H.base=(o.base===""||o.base.endsWith("/"))?o.base:o.base+"/";if(o.students){H.students=o.students;STUDENTS=H.students}
-if(o.settings)Object.assign(H.settings,o.settings);if(o.onDone)H.onDone=o.onDone;if(o.view)Object.assign(H.view,o.view);if(o.blobUrl)H.blobUrl=o.blobUrl;return API}
+if(o.settings)Object.assign(H.settings,o.settings);if(o.onDone)H.onDone=o.onDone;if(o.onLater!==undefined)H.onLater=o.onLater;if(o.view)Object.assign(H.view,o.view);if(o.blobUrl)H.blobUrl=o.blobUrl;return API}
 let timer=null;
 function schedule(on){if(timer){clearInterval(timer);timer=null}if(on!==false){mgPlan();timer=setInterval(mgTick,5000)}return API}
 function start(st){if(document.getElementById("mgOv"))return;ac();const ov=document.createElement("div");ov.id="mgOv";ov.className="mg-ov";document.body.appendChild(ov);mgPlay(ov,Object.assign({name:"Little Hero",img:null},st||{}))}
