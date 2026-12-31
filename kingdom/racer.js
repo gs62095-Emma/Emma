@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pick = a => a[R(0, a.length - 1)];
-const SEG = 200, ROADW = 1400, CAMH = 1000, FOV = 100, CAMD = 1 / Math.tan(FOV / 2 * Math.PI / 180), DRAW = 130, LAPS = 3;
+const SEG = 200, ROADW = 1400, CAMH = 1000, FOV = 100, CAMD = 1 / Math.tan(FOV / 2 * Math.PI / 180), DRAW = 130, LAPS = 2;
 const THEMES = [
   { n: '學校操場', sky: ['#7fc8ff', '#ffe9c4'], grass: ['#62b955', '#58ae4b'], road: ['#cf6f43', '#c5663b'], rum: ['#ffffff', '#2c5fd0'], lane: '#fff', side: ['🏫', '🌳', '🏀', '🚩', '🌳'], far: ['🏫', '🌳', '🏢', '🌳'] },
   { n: '夜市街道', sky: ['#241848', '#b0508f'], grass: ['#3d2c5c', '#352752'], road: ['#5a5f70', '#515668'], rum: ['#ffd447', '#8a2d2d'], lane: '#ffe9a0', side: ['🏮', '🍢', '🧋', '🎪', '🏮'], far: ['🎪', '🏮', '🏢', '🎡'] },
@@ -14,12 +14,13 @@ const THEMES = [
 function buildTrack() {
   const segs = []; const add = (n, c) => { for (let k = 0; k < n; k++) segs.push({ i: segs.length, curve: c, items: [] }); };
   const road = (e, h, l, c) => { for (let k = 0; k < e; k++) add(1, c * (k / e)); add(h, c); for (let k = 0; k < l; k++) add(1, c * (1 - k / l)); };
-  add(25, 0); road(25, 40, 25, 2.5); add(20, 0); road(20, 30, 20, -3); add(15, 0); road(25, 50, 25, 3.5); road(15, 25, 15, -2); add(30, 0); road(25, 40, 25, -3.5); add(25, 0); road(20, 30, 20, 2.2); add(40, 0);
+  add(25, 0); road(25, 40, 25, 1.6); add(20, 0); road(20, 30, 20, -1.9); add(15, 0); road(20, 30, 20, 2); add(25, 0); road(15, 20, 15, -1.6); add(35, 0);
   return segs;
 }
 function play(opts) {
   opts = opts || {}; const done = opts.done || (() => {}), question = opts.question || null;
   document.getElementById('raceov')?.remove();
+  const LV = (+opts.level) === 1 ? 1 : 2, MAXS = LV === 1 ? 2500 : 2900, TOUCH = ('ontouchstart' in window) || (window.matchMedia && matchMedia('(pointer:coarse)').matches);
   const th = THEMES[opts.theme != null ? opts.theme : R(0, THEMES.length - 1)];
   const segs = buildTrack(), N = segs.length, TL = N * SEG, TOTAL = TL * LAPS, PZ = CAMH * CAMD;
   // 道路物件
@@ -27,12 +28,12 @@ function play(opts) {
   for (let i = 40; i < N - 20; i += R(5, 9)) {
     const l = pick([-.6, 0, .6]), r = Math.random();
     if (r < .62) for (let k = 0; k < 5 && i + k < N; k++) segs[i + k].items.push({ t: 'coin', off: l, lap: -1 });
-    else if (r < .82) segs[i].items.push({ t: 'cone', off: l, lap: -1 });
-    else if (r < .9) segs[i].items.push({ t: 'big', off: l, lap: -1 });
+    else if (r < (LV === 1 ? .66 : .7)) segs[i].items.push({ t: 'cone', off: l, lap: -1 });
+    else if (r < .8) segs[i].items.push({ t: 'big', off: l, lap: -1 });
   }
-  const gates = [{ seg: 330, boss: false, laps: [0, 1] }, { seg: BE + 12, boss: true, laps: [2] }];
+  const gates = [{ seg: 372, boss: false, laps: [0] }, { seg: BE + 12, boss: true, laps: [LAPS - 1] }];
   gates.forEach(g => { segs.forEach(s => { s.items = s.items.filter(it => Math.abs(s.i - g.seg) > 6 || it.t === 'x'); }); segs[g.seg].items.push({ t: 'gate', gate: g, lap: -1, qs: {} }); });
-  for (let i = BS; i < BE; i += 18) segs[i].items.push({ t: 'wave', safe: R(0, 2), laps: [2], lap: -1 });
+  for (let i = BS; i < BE; i += LV === 1 ? 42 : 30) segs[i].items.push({ t: 'wave', safe: R(0, 2), laps: [LAPS - 1], lap: -1 });
   for (let i = 0; i < N; i += 4) { segs[i].side = [th.side[(i / 4 | 0) % th.side.length], th.side[(i / 4 + 2 | 0) % th.side.length]]; }
   const LX = [-.6, 0, .6];
 
@@ -53,10 +54,10 @@ function play(opts) {
 #raceov .btn{border:0;border-radius:18px;padding:10px 26px;font-size:24px;font-weight:800;background:#FFD447;color:#4A2C3F;box-shadow:0 5px 0 #c9a21c;cursor:pointer;margin:6px}
 #raceov .x{position:absolute;top:96px;right:8px;z-index:3}
 </style><div class="rw"><canvas id="rc" width="520" height="840"></canvas>
-<div class="top"><span class="chip" id="rLap">圈 1/3</span><span class="chip" id="rRank">名次 3/3</span><span class="chip">🪙 <b id="rCoin">0</b></span></div>
+<div class="top"><span class="chip" id="rLap">圈 1/2</span><span class="chip" id="rRank">名次 3/3</span><span class="chip">🪙 <b id="rCoin">0</b></span></div>
 <div class="q" id="rQ"></div><div class="msg" id="rMsg"></div>
 <div class="nit"><i id="rNit"></i></div>
-<div class="ctl"><button id="rL">◀</button><button id="rN">🔥 氮氣</button><button id="rR">▶</button></div>
+<div class="ctl"><button id="rL">◀</button><button id="rR">▶</button></div>
 <div class="end" id="rEnd"></div></div>`;
   document.body.appendChild(ov);
   const cv = ov.querySelector('#rc'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height, HY = H * .40;
@@ -64,9 +65,8 @@ function play(opts) {
 
   // 狀態
   let pos = 0, speed = 0, px = 0, steer = 0, nitro = .3, nitHold = false, left = false, right = false, coins = 0, hitBoss = false, bossOn = false, beat = false, bossAsked = false;
-  let slowT = 0, boostT = 0, inv = 0, cd = 3.2, over = false, raf = 0, last = 0, ts = (window.GRace && window.GRace.ts) || 1, msgT = 0, bgx = 0, flash = 0;
-  const MAXS = 3300;
-  const opps = [{ z: PZ + 700, x: -.45, v: .93, c: '#3a8bff', e: '🐻', off: 0, fin: false }, { z: PZ + 1100, x: .45, v: .97, c: '#2fb86a', e: '🐰', off: 1.7, fin: false }];
+  let autoN = 0, edge = false, slowT = 0, boostT = 0, inv = 0, cd = 3.2, over = false, raf = 0, last = 0, ts = (window.GRace && window.GRace.ts) || 1, msgT = 0, bgx = 0, flash = 0;
+  const opps = [{ z: PZ + 700, x: -.45, v: LV === 1 ? .86 : .92, c: '#3a8bff', e: '🐻', off: 0, fin: false }, { z: PZ + 1100, x: .45, v: LV === 1 ? .9 : .96, c: '#2fb86a', e: '🐰', off: 1.7, fin: false }];
   let lapNow = 0, prevAi = Math.floor((pos + PZ) / SEG);
   const say = (s, t = 1.4) => { $('#rMsg').textContent = s; msgT = t; };
   const rank = () => 1 + opps.filter(o => o.z > pos + PZ).length;
@@ -77,7 +77,7 @@ function play(opts) {
   const kd = e => key(e, true), ku = e => key(e, false);
   document.addEventListener('keydown', kd); document.addEventListener('keyup', ku);
   const hold = (el, on, off) => { el.onpointerdown = e => { e.preventDefault(); on(); try { el.setPointerCapture(e.pointerId); } catch (x) {} el.classList.add('on'); }; el.onpointerup = el.onpointercancel = el.onlostpointercapture = () => { off(); el.classList.remove('on'); }; };
-  hold($('#rL'), () => left = true, () => left = false); hold($('#rR'), () => right = true, () => right = false); hold($('#rN'), () => nitHold = true, () => nitHold = false);
+  hold($('#rL'), () => left = true, () => left = false); hold($('#rR'), () => right = true, () => right = false); if (!TOUCH) $('.ctl').style.display = 'none'; else $('.ctl').style.display = 'flex';
 
   const AR = window.GRaceArt, IM = {};
   function img(k, src) { if (!src) return null; if (!IM[k]) { const i = new Image(); i.src = src; IM[k] = i; } const i = IM[k]; return i.complete && i.naturalWidth ? i : null; }
@@ -104,12 +104,15 @@ function play(opts) {
     const dx = dt * 2 * Math.max(.25, sp);
     const base = segs[Math.floor(pz / SEG) % N];
     steer = (left ? -1 : 0) + (right ? 1 : 0);
-    px += dx * steer * .75; px -= dx * sp * base.curve * .3;
-    px = Math.max(-2.2, Math.min(2.2, px));
-    if (nitHold && nitro > 0) { nitro = Math.max(0, nitro - .3 * dt); boostT = Math.max(boostT, .15); }
+    px += dx * steer * .8; px -= dx * sp * base.curve * .3;
+    if (!steer) px -= px * Math.min(1, dt * .9);
+    edge = Math.abs(px) > .98; px = Math.max(-1, Math.min(1, px));
+    if (nitro >= 1) { autoN = 2.2; say('🔥 自動加速！', 1); }
+    if (autoN > 0) { autoN -= dt; nitro = Math.max(0, nitro - .45 * dt); boostT = Math.max(boostT, .15); if (autoN <= 0) nitro = Math.min(nitro, .02); }
     slowT = Math.max(0, slowT - dt); boostT = Math.max(0, boostT - dt); inv = Math.max(0, inv - dt); flash = Math.max(0, flash - dt);
     let tgt = MAXS * (boostT > 0 ? 1.45 : 1) * (slowT > 0 ? .45 : 1);
-    if (Math.abs(px) > 1.05) tgt = Math.min(tgt, MAXS * .4);
+    if (edge) tgt *= .88;
+    for (let k = 1; k < 36; k++) { const g = segs[(Math.floor(pz / SEG) + k) % N].items.find(i => i.t === 'gate'); if (g && g.gate.laps.includes(Math.floor((pz + k * SEG) / TL)) && g.done !== Math.floor((pz + k * SEG) / TL)) { tgt = Math.min(tgt, MAXS * .6); break; } }
     speed += (tgt - speed) * Math.min(1, dt * (tgt > speed ? 1.6 : 3.2));
     pos += speed * dt;
     // 物件碰撞
@@ -121,24 +124,24 @@ function play(opts) {
         if (it.done === L) return;
         if (it.t === 'coin') { if (Math.abs(it.off - px) < .38) { it.done = L; coins += 1; nitro = Math.min(1, nitro + .05); } }
         else if (it.t === 'big') { if (Math.abs(it.off - px) < .42) { it.done = L; coins += 5; nitro = Math.min(1, nitro + .15); say('+5', .7); } }
-        else if (it.t === 'cone') { if (Math.abs(it.off - px) < .34) { it.done = L; if (inv <= 0) { slowT = .9; inv = 1; flash = .4; speed *= .5; } } }
-        else if (it.t === 'wave') { it.done = L; const hit = LX.some((lx, k) => k !== it.safe && Math.abs(lx - px) < .3); if (hit && inv <= 0) { slowT = 1; inv = 1.2; flash = .5; speed *= .5; hitBoss = true; say(th.n === '太空' ? '☄️ 被打到了！' : '💥 被打到了！', 1); } }
+        else if (it.t === 'cone') { if (Math.abs(it.off - px) < .34) { it.done = L; if (inv <= 0) { slowT = .4; inv = 1; flash = .3; speed *= .82; } } }
+        else if (it.t === 'wave') { it.done = L; const hit = LX.some((lx, k) => k !== it.safe && Math.abs(lx - px) < .3); if (hit && inv <= 0) { slowT = .5; inv = 1.2; flash = .4; speed *= .78; hitBoss = true; say(th.n === '太空' ? '☄️ 被打到了！' : '💥 被打到了！', 1); } }
         else if (it.t === 'gate') {
           if (!it.gate.laps.includes(L)) return; it.done = L; const q = getQ(it), lane = px < -.33 ? 0 : px > .33 ? 2 : 1, ok = lane === q.ans;
           if (ok) { boostT = 3; nitro = Math.min(1, nitro + .5); coins += it.gate.boss ? 0 : 10; say(it.gate.boss ? '🎉 答對！打敗魔王！' : '✅ 答對！加速！', 1.6); if (it.gate.boss) { beat = !hitBoss; bossAsked = true; if (beat) coins += 20; else say('答對了，可惜被打到', 1.6); } }
-          else { slowT = 1.6; speed *= .45; flash = .5; say('❌ 答案是「' + q.opts[q.ans] + '」', 1.8); if (it.gate.boss) bossAsked = true; }
+          else { slowT = .8; speed *= .65; flash = .4; say('❌ 答案是「' + q.opts[q.ans] + '」', 1.8); if (it.gate.boss) bossAsked = true; }
         }
       });
     }
     prevAi = ai; const L2 = Math.floor((pos + PZ) / TL); if (L2 !== lapNow) { lapNow = Math.min(L2, LAPS - 1); if (L2 < LAPS) say(L2 === LAPS - 1 ? '最後一圈！魔王出現！' : '第 ' + (L2 + 1) + ' 圈', 1.6); }
-    bossOn = L2 === 2 && ((pos + PZ) % TL) > (BS - 40) * SEG && ((pos + PZ) % TL) < (BE + 10) * SEG;
+    bossOn = L2 === LAPS - 1 && ((pos + PZ) % TL) > (BS - 40) * SEG && ((pos + PZ) % TL) < (BE + 10) * SEG;
     // 對手
     const me = pos + PZ;
     opps.forEach(o => {
       if (o.fin) return; let k = o.v; const gap = o.z - me; k *= gap > 6000 ? .88 : gap < -4000 ? 1.07 : 1; o.z += MAXS * k * dt * (1 + .03 * Math.sin(pos / 3000 + o.off));
       const sg = segs[Math.floor(o.z / SEG) % N]; o.x += (Math.sin(o.z / 4000 + o.off) * .5 - o.x) * dt * 1.2 - dt * sg.curve * .08 * o.v;
       if (o.z >= TOTAL) o.fin = true;
-      if (Math.abs(o.z - me) < 160 && Math.abs(o.x - px) < .3 && inv <= 0) { inv = .6; speed *= .85; flash = .2; }
+      if (Math.abs(o.z - me) < 160 && Math.abs(o.x - px) < .3 && inv <= 0) { inv = .6; speed *= .93; flash = .2; }
     });
     // HUD
     const lp = Math.min(LAPS, Math.floor(me / TL) + 1);
@@ -146,7 +149,7 @@ function play(opts) {
     // 題目提示
     let showQ = null;
     for (let k = 0; k < 40; k++) { const s = segs[(Math.floor(me / SEG) + k) % N]; const g = s.items.find(i => i.t === 'gate'); if (g && g.gate.laps.includes(Math.floor((me + k * SEG) / TL)) && g.done !== Math.floor((me + k * SEG) / TL)) { showQ = getQ(g); break; } }
-    const qd = $('#rQ'); if (showQ) { qd.style.display = 'block'; qd.innerHTML = showQ.t + '<div style="font-size:15px;margin-top:2px">左　' + showQ.opts[0] + '　｜　中　' + showQ.opts[1] + '　｜　右　' + showQ.opts[2] + '</div>'; } else qd.style.display = 'none';
+    const qd = $('#rQ'); if (showQ) { qd.style.display = 'block'; qd.innerHTML = showQ.t + '<div style="font-size:22px;margin-top:2px">左　' + showQ.opts[0] + '　｜　中　' + showQ.opts[1] + '　｜　右　' + showQ.opts[2] + '</div>'; } else qd.style.display = 'none';
     if (me >= TOTAL) finish();
   }
 
@@ -192,7 +195,7 @@ function play(opts) {
         else if (it.t === 'cone') sprite('🚧', a.sx + it.off * a.w, a.sy, a.sc, .4, Math.abs(it.off * 7 % 2) < 1 ? 'cone' : 'barrier');
         else if (it.t === 'wave') LX.forEach((lx, k) => { if (k !== it.safe) sprite(th.n === '太空' ? '☄️' : th.n === '海底' ? '🫧' : '🍬', a.sx + lx * a.w, a.sy, a.sc, .6); });
         else if (it.t === 'gate' && it.gate.laps.includes(L)) {
-          const q = getQ(it); LX.forEach((lx, k) => { const gx = a.sx + lx * a.w, gw = a.w * .5, gh = a.w * .55; ctx.fillStyle = ['#FF6FA5', '#43CFA8', '#6EC3FF'][k]; ctx.fillRect(gx - gw / 2, a.sy - gh, gw, gh); ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, a.w * .02); ctx.strokeRect(gx - gw / 2, a.sy - gh, gw, gh); ctx.fillStyle = '#fff'; ctx.font = '800 ' + Math.max(8, gw * .5) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(q.opts[k], gx, a.sy - gh / 2); });
+          const q = getQ(it); LX.forEach((lx, k) => { const gx = a.sx + lx * a.w, gw = a.w * .5, gh = a.w * .55; ctx.fillStyle = ['#FF6FA5', '#43CFA8', '#6EC3FF'][k]; ctx.fillRect(gx - gw / 2, a.sy - gh, gw, gh); ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, a.w * .02); ctx.strokeRect(gx - gw / 2, a.sy - gh, gw, gh); ctx.fillStyle = '#fff'; ctx.font = '900 ' + Math.max(12, Math.min(gw * .62, gw * 1.5 / Math.max(2, String(q.opts[k]).length))) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(q.opts[k], gx, a.sy - gh / 2); });
         }
       });
       // 對手

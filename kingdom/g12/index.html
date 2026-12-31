@@ -2819,7 +2819,7 @@ const ACT = {
   play(el) { const b = curBook(), st = stageById(b, el.dataset.id); if (st) { S.lastStage = st; sessStart(st); } },
   review() { const st = { id: 'review', kind: 'review' }; S.lastStage = st; sessStart(st); },
   again() { if (S.lastStage) sessStart(S.lastStage); },
-  kart() { const sx = S.sess; if (!sx || sx.kartDone || !window.GRace) return; const gk = docKey(); GRace.play({ question: raceQ, done: (bonus, info, quit) => { if (quit || docKey() !== gk) { render(); return; } const d = D(); if (bonus > 0) { coinAdd(d, bonus); gmPut(d); } sx.kartDone = bonus; sx.coin = (sx.coin || 0) + bonus; render(); } }); },
+  kart() { const sx = S.sess; if (!sx || sx.kartDone || !window.GRace) return; const gk = docKey(); GRace.play({ level: +S.grade, question: raceQ, done: (bonus, info, quit) => { if (quit || docKey() !== gk) { render(); return; } const d = D(); if (bonus > 0) { coinAdd(d, bonus); gmPut(d); } sx.kartDone = bonus; sx.coin = (sx.coin || 0) + bonus; render(); } }); },
   quit() { try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} clearTimeout(S.sess && S.sess.timer); S.sess = null; S.view = 'map'; render(); },
   ans(el) { const s = S.sess; if (!s || s.ans || s.phase !== 'question') return; if (s.q.mathq && !mCur()) return; const i = +el.dataset.i; if (!Number.isInteger(i) || i < 0 || i >= s.q.opts.length || (s.gone || []).includes(i)) return; s.pick = i; result(i === s.q.ans); },
   next, cardok: cardOk, hint,
