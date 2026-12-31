@@ -44,15 +44,15 @@ function play(opts) {
 #raceov canvas{width:100%;height:100%;display:block}
 #raceov .top{position:absolute;top:8px;left:8px;right:8px;display:flex;gap:6px;justify-content:space-between;pointer-events:none;font-weight:800}
 #raceov .chip{background:rgba(255,255,255,.92);color:#4A2C3F;border-radius:999px;padding:3px 12px;font-size:18px}
-#raceov .q{position:absolute;top:62px;left:8px;right:8px;text-align:center;background:rgba(255,255,255,.95);color:#4A2C3F;border-radius:16px;padding:6px 10px;font-weight:800;font-size:22px;display:none;pointer-events:none}
-#raceov .msg{position:absolute;top:44%;left:0;right:0;text-align:center;font-weight:900;font-size:34px;text-shadow:0 3px 0 #4A2C3F,0 0 10px #000;pointer-events:none}
+#raceov .rw{container-type:inline-size}#raceov .q{position:absolute;top:62px;left:8px;right:8px;text-align:center;background:rgba(255,255,255,.96);color:#4A2C3F;border-radius:18px;padding:8px 10px;font-weight:900;font-size:8.5cqw;line-height:1.25;display:none;pointer-events:none;border:5px solid #ffd447;animation:qpulse .8s ease-in-out infinite;transform-origin:50% 0}#raceov .q.near{border-color:#ff5a8a;animation-duration:.45s}@keyframes qpulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,212,71,.7)}50%{transform:scale(1.06);box-shadow:0 0 18px 6px rgba(255,212,71,.8)}}
+#raceov .msg{position:absolute;top:44%;left:0;right:0;text-align:center;font-weight:900;font-size:9cqw;text-shadow:0 3px 0 #4A2C3F,0 0 10px #000;pointer-events:none}
 #raceov .ctl{position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:space-between;gap:6px;padding:0 8px}
 #raceov .ctl button{height:86px;border:0;border-radius:24px;font-size:40px;font-weight:900;background:rgba(160,90,255,.88);color:#fff;box-shadow:0 5px 0 rgba(0,0,0,.3);touch-action:none;user-select:none;flex:1}
 #raceov .ctl #rN{flex:1.2;background:rgba(255,160,40,.92);font-size:26px}#raceov .ctl .on{filter:brightness(1.35)}
 #raceov .nit{position:absolute;top:42px;left:22%;right:22%;height:12px;background:rgba(0,0,0,.45);border-radius:9px;overflow:hidden}#raceov .nit i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd447,#ff7a2f)}
 #raceov .end{position:absolute;inset:0;display:none;place-items:center;background:rgba(40,20,60,.82);text-align:center;padding:20px}#raceov .end .b{font-size:46px;font-weight:900}
 #raceov .btn{border:0;border-radius:18px;padding:10px 26px;font-size:24px;font-weight:800;background:#FFD447;color:#4A2C3F;box-shadow:0 5px 0 #c9a21c;cursor:pointer;margin:6px}
-#raceov .x{position:absolute;top:96px;right:8px;z-index:3}
+#raceov .x{position:absolute;bottom:106px;right:8px;z-index:3}
 </style><div class="rw"><canvas id="rc" width="520" height="840"></canvas>
 <div class="top"><span class="chip" id="rLap">圈 1/2</span><span class="chip" id="rRank">名次 3/3</span><span class="chip">🪙 <b id="rCoin">0</b></span></div>
 <div class="q" id="rQ"></div><div class="msg" id="rMsg"></div>
@@ -65,7 +65,7 @@ function play(opts) {
 
   // 狀態
   let pos = 0, speed = 0, px = 0, steer = 0, nitro = .3, nitHold = false, left = false, right = false, coins = 0, hitBoss = false, bossOn = false, beat = false, bossAsked = false;
-  let autoN = 0, edge = false, slowT = 0, boostT = 0, inv = 0, cd = 3.2, over = false, raf = 0, last = 0, ts = (window.GRace && window.GRace.ts) || 1, msgT = 0, bgx = 0, flash = 0;
+  let gAhead = null, warned = '', autoN = 0, edge = false, slowT = 0, boostT = 0, inv = 0, cd = 3.2, over = false, raf = 0, last = 0, ts = (window.GRace && window.GRace.ts) || 1, msgT = 0, bgx = 0, flash = 0;
   const opps = [{ z: PZ + 700, x: -.45, v: LV === 1 ? .86 : .92, c: '#3a8bff', e: '🐻', off: 0, fin: false }, { z: PZ + 1100, x: .45, v: LV === 1 ? .9 : .96, c: '#2fb86a', e: '🐰', off: 1.7, fin: false }];
   let lapNow = 0, prevAi = Math.floor((pos + PZ) / SEG);
   const say = (s, t = 1.4) => { $('#rMsg').textContent = s; msgT = t; };
@@ -112,7 +112,7 @@ function play(opts) {
     slowT = Math.max(0, slowT - dt); boostT = Math.max(0, boostT - dt); inv = Math.max(0, inv - dt); flash = Math.max(0, flash - dt);
     let tgt = MAXS * (boostT > 0 ? 1.45 : 1) * (slowT > 0 ? .45 : 1);
     if (edge) tgt *= .88;
-    for (let k = 1; k < 36; k++) { const g = segs[(Math.floor(pz / SEG) + k) % N].items.find(i => i.t === 'gate'); if (g && g.gate.laps.includes(Math.floor((pz + k * SEG) / TL)) && g.done !== Math.floor((pz + k * SEG) / TL)) { tgt = Math.min(tgt, MAXS * .6); break; } }
+    for (let k = 1; k < 70; k++) { const g = segs[(Math.floor(pz / SEG) + k) % N].items.find(i => i.t === 'gate'); if (g && g.gate.laps.includes(Math.floor((pz + k * SEG) / TL)) && g.done !== Math.floor((pz + k * SEG) / TL)) { tgt = Math.min(tgt, MAXS * (LV === 1 ? .35 : .42)); break; } }
     speed += (tgt - speed) * Math.min(1, dt * (tgt > speed ? 1.6 : 3.2));
     pos += speed * dt;
     // 物件碰撞
@@ -148,8 +148,9 @@ function play(opts) {
     $('#rLap').textContent = '圈 ' + lp + '/' + LAPS; $('#rRank').textContent = '名次 ' + rank() + '/3'; $('#rCoin').textContent = coins; $('#rNit').style.width = nitro * 100 + '%';
     // 題目提示
     let showQ = null;
-    for (let k = 0; k < 40; k++) { const s = segs[(Math.floor(me / SEG) + k) % N]; const g = s.items.find(i => i.t === 'gate'); if (g && g.gate.laps.includes(Math.floor((me + k * SEG) / TL)) && g.done !== Math.floor((me + k * SEG) / TL)) { showQ = getQ(g); break; } }
-    const qd = $('#rQ'); if (showQ) { qd.style.display = 'block'; qd.innerHTML = showQ.t + '<div style="font-size:22px;margin-top:2px">左　' + showQ.opts[0] + '　｜　中　' + showQ.opts[1] + '　｜　右　' + showQ.opts[2] + '</div>'; } else qd.style.display = 'none';
+    gAhead = null;
+    for (let k = 0; k < 90; k++) { const s = segs[(Math.floor(me / SEG) + k) % N]; const g = s.items.find(i => i.t === 'gate'); if (g && g.gate.laps.includes(Math.floor((me + k * SEG) / TL)) && g.done !== Math.floor((me + k * SEG) / TL)) { showQ = getQ(g); gAhead = { k, secs: (k * SEG) / Math.max(900, speed) }; const key = Math.floor((me + k * SEG) / TL) + '' + g.gate.boss; if (warned !== key) { warned = key; say('📖 題目快到了！請看題目', 2.4); } break; } }
+    const qd = $('#rQ'); if (showQ) { qd.style.display = 'block'; qd.classList.toggle('near', gAhead && gAhead.k < 45); qd.innerHTML = showQ.t + '<div style="font-size:6cqw;margin-top:2px;white-space:nowrap">左　' + showQ.opts[0] + '　｜　中　' + showQ.opts[1] + '　｜　右　' + showQ.opts[2] + '</div>'; } else qd.style.display = 'none';
     if (me >= TOTAL) finish();
   }
 
@@ -201,6 +202,10 @@ function play(opts) {
       // 對手
       opps.forEach(o => { const dz = ((o.z - pos) % TOTAL + TOTAL) % TOTAL; if (Math.floor((dz + pos % SEG) / SEG) === n && dz < DRAW * SEG && dz > 0) { const ks = a.sc * ROADW * W / 2 / 520 * 2.2; drawKart(a.sx + o.x * a.w, a.sy, ks, o.c, 0, o.e); } });
     }
+    // 題目倒數＋路面箭頭
+    if (gAhead && gAhead.k < 70) { const t = performance.now() / 1000, a = .55 + .45 * Math.sin(t * 9); ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = a; ctx.font = '900 ' + Math.round(W * .09) + 'px sans-serif'; ctx.lineWidth = 6; ctx.strokeStyle = '#4A2C3F'; ctx.fillStyle = '#ffd447';
+      for (let q = 0; q < 3; q++) { const yy = H * (.56 - q * .045); ctx.globalAlpha = a * (1 - q * .25); ctx.strokeText('︿', W / 2, yy); ctx.fillText('︿', W / 2, yy); }
+      ctx.globalAlpha = 1; ctx.font = '900 ' + Math.round(W * .1) + 'px sans-serif'; const txt = '📖 題目 ' + Math.max(1, Math.ceil(gAhead.secs)); ctx.strokeText(txt, W / 2, H * .45); ctx.fillStyle = '#fff'; ctx.fillText(txt, W / 2, H * .45); ctx.restore(); }
     // 魔王
     if (bossOn) { ctx.font = '110px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(th.n === '太空' ? '👾' : th.n === '海底' ? '🐙' : '👑', W / 2 + Math.sin(pos / 900) * 60, HY - 40); }
     // 玩家
