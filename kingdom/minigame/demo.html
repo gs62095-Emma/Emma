@@ -1,0 +1,7 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MarioMG 模組試玩</title>
+<link rel="stylesheet" href="mg-theme.css"><link rel="stylesheet" href="mg-style.css">
+<body style="margin:0;background:#9bd"><button id="a" style="font-size:24px;margin:20px">抽學生邀請</button><button id="b" style="font-size:24px">直接開始</button><pre id="out"></pre>
+<script src="mg-module.js"></script><script>
+MarioMG.init({base:"",students:[{name:"Amy",cls:"GH07"},{name:"Ben",cls:"GH07"}],onDone:r=>{out.textContent=JSON.stringify(r)}});
+a.onclick=()=>MarioMG.invite();b.onclick=()=>MarioMG.start({name:"Amy"});
+</script></html>
