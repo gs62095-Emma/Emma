@@ -79,7 +79,11 @@ function play(opts) {
   const hold = (el, on, off) => { el.onpointerdown = e => { e.preventDefault(); on(); try { el.setPointerCapture(e.pointerId); } catch (x) {} el.classList.add('on'); }; el.onpointerup = el.onpointercancel = el.onlostpointercapture = () => { off(); el.classList.remove('on'); }; };
   hold($('#rL'), () => left = true, () => left = false); hold($('#rR'), () => right = true, () => right = false); hold($('#rN'), () => nitHold = true, () => nitHold = false);
 
+  const AR = window.GRaceArt, IM = {};
+  function img(k, src) { if (!src) return null; if (!IM[k]) { const i = new Image(); i.src = src; IM[k] = i; } const i = IM[k]; return i.complete && i.naturalWidth ? i : null; }
   function drawKart(x, y, s, col, steerV, emo) {
+    if (AR) { const pi = emo === '🦒' ? (steerV < -.25 ? 0 : steerV > .25 ? 2 : 1) : (emo === '🐻' ? 0 : 1); const im = emo === '🦒' ? img('p' + pi, AR.player[pi]) : img('o' + pi, AR.opps[pi]);
+      if (im) { const h = 84 * s, w = h * im.naturalWidth / im.naturalHeight; ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(x, y + 30 * s, 56 * s, 12 * s, 0, 0, 7); ctx.fill(); ctx.imageSmoothingEnabled = false; ctx.drawImage(im, x - w / 2, y + 32 * s - h, w, h); ctx.restore(); return; } }
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(steerV * .12);
     ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(0, 34, 62, 14, 0, 0, 7); ctx.fill();
     ctx.fillStyle = '#222'; [[-50, 12], [50, 12], [-50, 30], [50, 30]].forEach(a => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(a[0] - 12, a[1] - 14, 24, 26, 6) : ctx.rect(a[0] - 12, a[1] - 14, 24, 26); ctx.fill(); });
@@ -89,7 +93,8 @@ function play(opts) {
     ctx.font = '46px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(emo, 0, -22);
     ctx.restore();
   }
-  function sprite(e, sx, sy, sc, size) { const sz = Math.max(4, sc * ROADW * W / 2 * size); ctx.font = sz + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(e, sx, sy); }
+  function sprite(e, sx, sy, sc, size, key) { if (AR && key) { const im = img('x' + key, AR.obj[key]); if (im) { const w = Math.max(4, sc * ROADW * W / 2 * size * 1.1), h = w * im.naturalHeight / im.naturalWidth; ctx.imageSmoothingEnabled = false; ctx.drawImage(im, sx - w / 2, sy - h, w, h); return; } } sprite0(e, sx, sy, sc, size); }
+  function sprite0(e, sx, sy, sc, size) { const sz = Math.max(4, sc * ROADW * W / 2 * size); ctx.font = sz + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(e, sx, sy); }
   function poly(x1, y1, w1, x2, y2, w2, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x1 - w1, y1); ctx.lineTo(x2 - w2, y2); ctx.lineTo(x2 + w2, y2); ctx.lineTo(x1 + w1, y1); ctx.closePath(); ctx.fill(); }
 
   function update(dt) {
@@ -149,8 +154,10 @@ function play(opts) {
     // 天空
     const g = ctx.createLinearGradient(0, 0, 0, HY); g.addColorStop(0, th.sky[0]); g.addColorStop(1, th.sky[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     const base = segs[Math.floor((pos + PZ) / SEG) % N]; bgx = (bgx - base.curve * speed * .00004 + 1000) % 1;
+    const bdi = AR && AR.bd ? img('b' + THEMES.indexOf(th), AR.bd[THEMES.indexOf(th)]) : null;
+    if (bdi) { ctx.imageSmoothingEnabled = false; const bh = Math.round(HY * .72) + 2, bw = bh * bdi.naturalWidth / bdi.naturalHeight; let ox = -((bgx * bw * 2) % bw); for (let xx = ox - bw; xx < W; xx += bw) ctx.drawImage(bdi, xx, HY - bh + 2, bw + 1, bh); } else {
     ctx.font = '70px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    for (let k = 0; k < 8; k++) { const x = ((k / 5 + bgx) % 1.6) * W - W * .1; ctx.fillText(th.far[k % th.far.length], x, HY + 6); }
+    for (let k = 0; k < 8; k++) { const x = ((k / 5 + bgx) % 1.6) * W - W * .1; ctx.fillText(th.far[k % th.far.length], x, HY + 6); } }
     ctx.fillStyle = th.grass[0]; ctx.fillRect(0, HY, W, H - HY);
     const bp = (pos % SEG) / SEG; let x = 0, dx = -(base.curve * bp);
     const baseI = Math.floor(pos / SEG), cx = px * ROADW;
@@ -180,9 +187,9 @@ function play(opts) {
       const L = Math.floor((baseI + n) * SEG / TL);
       s.items.forEach(it => {
         if (it.t !== 'gate' && it.laps && !it.laps.includes(L)) return; if (it.done === L) return;
-        if (it.t === 'coin') sprite('🪙', a.sx + it.off * a.w, a.sy, a.sc, .26);
-        else if (it.t === 'big') sprite('💰', a.sx + it.off * a.w, a.sy, a.sc, .45);
-        else if (it.t === 'cone') sprite('🚧', a.sx + it.off * a.w, a.sy, a.sc, .4);
+        if (it.t === 'coin') sprite('🪙', a.sx + it.off * a.w, a.sy, a.sc, .26, 'coin');
+        else if (it.t === 'big') sprite('💰', a.sx + it.off * a.w, a.sy, a.sc, .45, 'bag');
+        else if (it.t === 'cone') sprite('🚧', a.sx + it.off * a.w, a.sy, a.sc, .4, Math.abs(it.off * 7 % 2) < 1 ? 'cone' : 'barrier');
         else if (it.t === 'wave') LX.forEach((lx, k) => { if (k !== it.safe) sprite(th.n === '太空' ? '☄️' : th.n === '海底' ? '🫧' : '🍬', a.sx + lx * a.w, a.sy, a.sc, .6); });
         else if (it.t === 'gate' && it.gate.laps.includes(L)) {
           const q = getQ(it); LX.forEach((lx, k) => { const gx = a.sx + lx * a.w, gw = a.w * .5, gh = a.w * .55; ctx.fillStyle = ['#FF6FA5', '#43CFA8', '#6EC3FF'][k]; ctx.fillRect(gx - gw / 2, a.sy - gh, gw, gh); ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, a.w * .02); ctx.strokeRect(gx - gw / 2, a.sy - gh, gw, gh); ctx.fillStyle = '#fff'; ctx.font = '800 ' + Math.max(8, gw * .5) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(q.opts[k], gx, a.sy - gh / 2); });
