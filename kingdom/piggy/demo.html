@@ -1,0 +1,9 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>長頸鹿伸手存錢筒 試玩</title>
+<link rel="stylesheet" href="piggy.css"><body style="margin:0;background:#cfe9ff;font-family:system-ui">
+<div style="padding:20px"><button id="a" style="font-size:22px">存 54 元</button> <button id="b" style="font-size:22px">看存款</button> <button id="c" style="font-size:22px">寶盒</button> <button id="d" style="font-size:22px">今日統計</button> <button id="r" style="font-size:22px">歸零</button><pre id="o"></pre></div>
+<script src="piggy.js"></script><script>
+GiraffePiggy.init({storeKey:"piggy-demo",className:"GF08"});
+a.onclick=async()=>{o.textContent="已投入 "+await GiraffePiggy.deposit("小明",54,"🎮 獎金","mario")};
+b.onclick=()=>GiraffePiggy.open("",[],"🦒 全班存錢箱");c.onclick=()=>GiraffePiggy.chests("小明","訂正完成");d.onclick=()=>GiraffePiggy.stats();
+r.onclick=()=>{localStorage.removeItem("piggy-demo");location.reload()};
+</script></html>
